@@ -1,8 +1,8 @@
 # ClinicalShift
 
-**Temporal Robustness of Stateful Multi-Agent LLM Architectures Under Clinical Dataset Shift**
+**Architectural Safety Mechanisms for Multi-Agent Clinical LLM Systems Under Knowledge Base Distribution Shift**
 
-Companion code for the DAIH 2026 paper. Evaluates whether multi-agent architectures with safety-floor verification loops retain guideline compliance when clinical knowledge bases undergo temporal and institutional shifts.
+Evaluates whether multi-agent architectures with safety-floor verification loops retain guideline compliance when clinical knowledge bases undergo temporal and institutional shifts.
 
 ---
 
@@ -105,7 +105,9 @@ clinicalshift/
 │   └── generate_figures.py     # Publication-quality matplotlib figures
 ├── docs/
 │   ├── archives/
-│   │   └── manuscript.tex      # Paper (LaTeX)
+│   │   └── manuscript.tex      # Original submission (LaTeX)
+│   ├── manuscript/
+│   │   └── manuscript.tex      # Current manuscript (LaTeX)
 │   └── PROBLEM_UNDERSTANDING.md
 ├── figures/                     # Generated PDF/PNG figures
 ├── data/.gitkeep               # Generated data (gitignored)
@@ -141,10 +143,9 @@ Results appear in `results/metrics_summary.csv`. Figures in `figures/`.
 ## Citation
 
 ```bibtex
-@inproceedings{sulaiman2026clinicalshift,
-  title={Temporal Robustness of Stateful Multi-Agent LLM Architectures Under Clinical Dataset Shift},
-  author={Sulaiman, Muhammad Abiodun and Oyeyemi, Bolaji Fatai},
-  booktitle={Proceedings of DAIH 2026},
+@article{sulaiman2026clinicalshift,
+  title={Architectural Safety Mechanisms for Multi-Agent Clinical LLM Systems Under Knowledge Base Distribution Shift},
+  author={Sulaiman, Muhammad Abiodun and Oyeyemi, Bolaji Fatai and Sarafadeen, Hammed},
   year={2026}
 }
 ```

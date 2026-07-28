@@ -10,13 +10,36 @@ from sentence_transformers import SentenceTransformer
 load_dotenv()
 
 DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
-DB_DIR = DATA_DIR / "chroma_db"
-DB_DIR.mkdir(exist_ok=True, parents=True)
-
-# Stores content hashes to detect when re-embedding is unnecessary
-HASH_FILE = DB_DIR / ".collection_hashes.json"
 
 EMBED_MODEL_NAME = os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
+
+# Supported embedding models for comparative experiments
+SUPPORTED_EMBED_MODELS = {
+    "sentence-transformers/all-MiniLM-L6-v2": "minilm",
+    "NeuML/pubmedbert-base-embeddings": "pubmedbert",
+}
+
+
+def _get_db_dir(model_name: str) -> Path:
+    """Each embedding model gets its own ChromaDB directory to avoid conflicts."""
+    slug = SUPPORTED_EMBED_MODELS.get(model_name, model_name.split("/")[-1])
+    # Backward compatibility: existing MiniLM data lives in chroma_db/
+    if slug == "minilm":
+        legacy_path = DATA_DIR / "chroma_db"
+        if legacy_path.exists():
+            return legacy_path
+    db_dir = DATA_DIR / f"chroma_db_{slug}"
+    db_dir.mkdir(exist_ok=True, parents=True)
+    return db_dir
+
+
+# Default DB path (backward-compatible with existing runs)
+DB_DIR = _get_db_dir(EMBED_MODEL_NAME)
+
+COLLECTION_HASHES_FILE = ".collection_hashes.json"
+
+# Stores content hashes to detect when re-embedding is unnecessary
+HASH_FILE = DB_DIR / COLLECTION_HASHES_FILE
 
 
 def get_device() -> str:
@@ -34,27 +57,30 @@ def _compute_hash(guidelines_path: Path, model_name: str) -> str:
     return h.hexdigest()[:16]
 
 
-def _load_hashes() -> dict:
-    if HASH_FILE.exists():
-        return json.loads(HASH_FILE.read_text())
+def _load_hashes(db_dir: Path) -> dict:
+    hash_file = db_dir / COLLECTION_HASHES_FILE
+    if hash_file.exists():
+        return json.loads(hash_file.read_text())
     return {}
 
 
-def _save_hashes(hashes: dict):
-    HASH_FILE.write_text(json.dumps(hashes, indent=2))
+def _save_hashes(hashes: dict, db_dir: Path):
+    hash_file = db_dir / COLLECTION_HASHES_FILE
+    hash_file.write_text(json.dumps(hashes, indent=2))
 
 
-def build_collection(name: str, guidelines_path: Path, client, model, force: bool = False):
+def build_collection(
+    name: str, guidelines_path: Path, client, model, model_name: str, db_dir: Path, force: bool = False
+):
     """Build or rebuild a ChromaDB collection from a guideline JSON file.
 
     Skips re-embedding if the source content and model haven't changed
     (detected via content hash), unless force=True.
     """
-    current_hash = _compute_hash(guidelines_path, EMBED_MODEL_NAME)
-    stored_hashes = _load_hashes()
+    current_hash = _compute_hash(guidelines_path, model_name)
+    stored_hashes = _load_hashes(db_dir)
 
     if not force and stored_hashes.get(name) == current_hash:
-        # Check the collection actually exists in ChromaDB
         existing_names = [c.name for c in client.list_collections()]
         if name in existing_names:
             coll = client.get_collection(name)
@@ -64,7 +90,7 @@ def build_collection(name: str, guidelines_path: Path, client, model, force: boo
     guidelines = json.loads(guidelines_path.read_text())
     texts = [g["text"] for g in guidelines]
     ids = [g["id"] for g in guidelines]
-    print(f"Building collection {name} with {len(texts)} docs...")
+    print(f"Building collection {name} with {len(texts)} docs ({model_name})...")
 
     embeddings = model.encode(texts, show_progress_bar=True)
     if name in [c.name for c in client.list_collections()]:
@@ -77,9 +103,8 @@ def build_collection(name: str, guidelines_path: Path, client, model, force: boo
         metadatas=guidelines,
     )
 
-    # Update hash
     stored_hashes[name] = current_hash
-    _save_hashes(stored_hashes)
+    _save_hashes(stored_hashes, db_dir)
 
     return collection
 
@@ -93,33 +118,59 @@ def main():
         action="store_true",
         help="Force rebuild even if content hasn't changed",
     )
+    parser.add_argument(
+        "--embed-model",
+        type=str,
+        default=EMBED_MODEL_NAME,
+        help=f"Embedding model to use (default: {EMBED_MODEL_NAME})",
+    )
+    parser.add_argument(
+        "--all-models",
+        action="store_true",
+        help="Build vectorstores for ALL supported embedding models",
+    )
     args = parser.parse_args()
 
-    device = get_device()
-    print(f"Using device: {device}")
-    print(f"Embedding model: {EMBED_MODEL_NAME}")
-    client = chromadb.PersistentClient(path=str(DB_DIR))
-    model = SentenceTransformer(EMBED_MODEL_NAME, device=device)
-
-    build_collection(
-        "tau_old", DATA_DIR / "guidelines_tau_old.json", client, model, force=args.force
+    models_to_build = (
+        list(SUPPORTED_EMBED_MODELS.keys()) if args.all_models else [args.embed_model]
     )
-    build_collection(
-        "tau_new", DATA_DIR / "guidelines_tau_new.json", client, model, force=args.force
-    )
-    build_collection("instA", DATA_DIR / "guidelines_instA.json", client, model, force=args.force)
-    build_collection("instB", DATA_DIR / "guidelines_instB.json", client, model, force=args.force)
 
-    # Schema erasure: same content as tau_old but with metadata stripped
-    schema_erased_path = DATA_DIR / "guidelines_schema_erased.json"
-    if not schema_erased_path.exists():
-        tau_old_docs = json.loads((DATA_DIR / "guidelines_tau_old.json").read_text())
-        erased = [{"id": g["id"], "text": g["text"]} for g in tau_old_docs]
-        schema_erased_path.write_text(json.dumps(erased, indent=2))
+    for model_name in models_to_build:
+        db_dir = _get_db_dir(model_name)
+        device = get_device()
+        print(f"\n{'='*60}")
+        print(f"Embedding model: {model_name}")
+        print(f"DB directory: {db_dir}")
+        print(f"Device: {device}")
+        print(f"{'='*60}")
 
-    build_collection("schema_erased", schema_erased_path, client, model, force=args.force)
+        client = chromadb.PersistentClient(path=str(db_dir))
+        model = SentenceTransformer(model_name, device=device)
 
-    print("Vector stores ready.")
+        collections = [
+            ("tau_old", DATA_DIR / "guidelines_tau_old.json"),
+            ("tau_new", DATA_DIR / "guidelines_tau_new.json"),
+            ("instA", DATA_DIR / "guidelines_instA.json"),
+            ("instB", DATA_DIR / "guidelines_instB.json"),
+        ]
+
+        for coll_name, path in collections:
+            build_collection(
+                coll_name, path, client, model, model_name, db_dir, force=args.force
+            )
+
+        # Schema erasure: same content as tau_old but with metadata stripped
+        schema_erased_path = DATA_DIR / "guidelines_schema_erased.json"
+        if not schema_erased_path.exists():
+            tau_old_docs = json.loads((DATA_DIR / "guidelines_tau_old.json").read_text())
+            erased = [{"id": g["id"], "text": g["text"]} for g in tau_old_docs]
+            schema_erased_path.write_text(json.dumps(erased, indent=2))
+
+        build_collection(
+            "schema_erased", schema_erased_path, client, model, model_name, db_dir, force=args.force
+        )
+
+    print("\nVector stores ready.")
 
 
 if __name__ == "__main__":

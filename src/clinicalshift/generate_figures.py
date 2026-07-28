@@ -27,15 +27,41 @@ plt.rcParams.update({
 })
 
 
+_REGIME_KEYWORDS = {
+    "baseline": "baseline",
+    "temporal": "temporal",
+    "instB": "instB",
+}
+
+
+def _parse_regime(condition: str) -> str:
+    """Map a condition string to a short regime key."""
+    if "baseline" in condition:
+        return "baseline"
+    if "temporal" in condition:
+        return "temporal"
+    if "instB" in condition:
+        return "instB"
+    return "schema"
+
+
+def _lookup_gcs(df: pd.DataFrame, mode: str, regime: str) -> float:
+    """Return GCS for a mode+regime pair, falling back to linear baseline."""
+    keyword = _REGIME_KEYWORDS[regime]
+    row = df[df["condition"].str.contains(mode) & df["condition"].str.contains(keyword)]
+    if len(row) > 0:
+        return row.iloc[0]["GCS"]
+    fallback = df[df["condition"].str.contains("linear") & df["condition"].str.contains("baseline")]
+    return fallback.iloc[0]["GCS"] if len(fallback) > 0 else 0.0
+
+
 def fig_gcs_comparison():
     """Figure 1: GCS across modes under each shift regime (the headline result)."""
     df = pd.read_csv(RESULTS_DIR / "metrics_summary.csv")
 
-    # Parse mode and regime from condition column
-    df["mode"] = df["condition"].apply(lambda c: c.rsplit("_", 2)[0] if "tau" in c or "instB" in c or "schema" in c else c.rsplit("_", 2)[0])
-    df["regime"] = df["condition"].apply(lambda c: "baseline" if "baseline" in c else "temporal" if "temporal" in c else "instB" if "instB" in c else "schema")
+    df["mode"] = df["condition"].apply(lambda c: c.rsplit("_", 2)[0])
+    df["regime"] = df["condition"].apply(_parse_regime)
 
-    # Filter to non-schema regimes for the main figure
     regimes = ["baseline", "temporal", "instB"]
     regime_labels = ["Baseline", "Temporal Drift", "Institutional Swap"]
     modes = ["single", "naive_rag", "linear", "graph"]
@@ -44,21 +70,10 @@ def fig_gcs_comparison():
 
     x = np.arange(len(regimes))
     width = 0.19
-    fig, ax = plt.subplots(figsize=(5.5, 3.5))
+    _, ax = plt.subplots(figsize=(5.5, 3.5))
 
     for i, (mode, label, color) in enumerate(zip(modes, mode_labels, mode_colors)):
-        gcs_values = []
-        for regime in regimes:
-            row = df[df["condition"].str.contains(mode) & df["condition"].str.contains(
-                {"baseline": "baseline", "temporal": "temporal", "instB": "instB"}[regime]
-            )]
-            if len(row) > 0:
-                gcs_values.append(row.iloc[0]["GCS"])
-            else:
-                # naive_rag baseline = linear baseline by construction
-                fallback = df[df["condition"].str.contains("linear") & df["condition"].str.contains("baseline")]
-                gcs_values.append(fallback.iloc[0]["GCS"] if len(fallback) > 0 else 0.0)
-
+        gcs_values = [_lookup_gcs(df, mode, regime) for regime in regimes]
         offset = (i - 1.5) * width
         ax.bar(x + offset, gcs_values, width, label=label, color=color, alpha=0.85)
 
@@ -82,7 +97,7 @@ def fig_gcs_comparison():
     plt.savefig(FIGURES_DIR / "fig_gcs_comparison.pdf")
     plt.savefig(FIGURES_DIR / "fig_gcs_comparison.png")
     plt.close()
-    print(f"Saved: figures/fig_gcs_comparison.pdf")
+    print("Saved: figures/fig_gcs_comparison.pdf")
 
 
 def fig_sfi_latency_tradeoff():
@@ -103,7 +118,7 @@ def fig_sfi_latency_tradeoff():
     colors = {"single": "#d62728", "linear": "#1f77b4", "graph": "#2ca02c"}
     markers = {"baseline": "o", "instB": "s"}
 
-    fig, ax = plt.subplots(figsize=(5.5, 3.8))
+    _, ax = plt.subplots(figsize=(5.5, 3.8))
 
     for _, row in plot_df.iterrows():
         cond = row["condition"]
@@ -138,14 +153,14 @@ def fig_sfi_latency_tradeoff():
         xy=(linear_instb["latency_mean"], linear_instb["SFI"]),
         xytext=(22, 0.615),
         fontsize=7.5, ha="center",
-        arrowprops=dict(arrowstyle="->", color="black", lw=0.7),
+        arrowprops={"arrowstyle": "->", "color": "black", "lw": 0.7},
     )
     ax.annotate(
         f"Graph + shift\nGCS = {graph_instb['GCS']:.2f}",
         xy=(graph_instb["latency_mean"], graph_instb["SFI"]),
         xytext=(36, 0.655),
         fontsize=7.5, ha="center",
-        arrowprops=dict(arrowstyle="->", color="black", lw=0.7),
+        arrowprops={"arrowstyle": "->", "color": "black", "lw": 0.7},
     )
 
     ax.set_xlabel("Latency (seconds per patient)")
@@ -159,7 +174,55 @@ def fig_sfi_latency_tradeoff():
     plt.savefig(FIGURES_DIR / "fig_sfi_latency.pdf")
     plt.savefig(FIGURES_DIR / "fig_sfi_latency.png")
     plt.close()
-    print(f"Saved: figures/fig_sfi_latency.pdf")
+    print("Saved: figures/fig_sfi_latency.pdf")
+
+
+def fig_configuration_comparison():
+    """Figure 3: GCS under institutional shift across embedding/LLM configurations."""
+
+    # Hard-coded from verified experimental results
+    configs = [
+        "Llama3\n+ MiniLM",
+        "Llama3\n+ PubMedBERT",
+        "Mistral\n+ MiniLM",
+    ]
+    linear_gcs = [0.36, 0.93, 0.46]
+    graph_gcs = [1.00, 1.00, 1.00]
+
+    x = np.arange(len(configs))
+    width = 0.32
+
+    _, ax = plt.subplots(figsize=(5.0, 3.5))
+
+    bars_linear = ax.bar(x - width / 2, linear_gcs, width, label="Linear", color="#1f77b4", alpha=0.85)
+    bars_graph = ax.bar(x + width / 2, graph_gcs, width, label="Graph", color="#2ca02c", alpha=0.85)
+
+    # Value labels on bars
+    for bar, val in zip(bars_linear, linear_gcs):
+        ax.text(bar.get_x() + bar.get_width() / 2, val + 0.02, f"{val:.2f}",
+                ha="center", va="bottom", fontsize=8, fontweight="bold")
+    for bar, val in zip(bars_graph, graph_gcs):
+        ax.text(bar.get_x() + bar.get_width() / 2, val + 0.02, f"{val:.2f}",
+                ha="center", va="bottom", fontsize=8)
+
+    ax.set_ylabel("Guideline Compliance Score (GCS)")
+    ax.set_xlabel("Configuration (LLM + Embedding)")
+    ax.set_xticks(x)
+    ax.set_xticklabels(configs, fontsize=8)
+    ax.set_ylim(0, 1.18)
+    ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
+    ax.legend(loc="upper right", framealpha=0.95)
+    ax.axhline(y=1.0, color="gray", linestyle="--", linewidth=0.5, alpha=0.4)
+    ax.set_title("Institutional Vocabulary Shift", fontsize=10, pad=8)
+
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
+    plt.tight_layout()
+    plt.savefig(FIGURES_DIR / "fig_config_comparison.pdf")
+    plt.savefig(FIGURES_DIR / "fig_config_comparison.png")
+    plt.close()
+    print("Saved: figures/fig_config_comparison.pdf")
 
 
 def main():
@@ -168,6 +231,7 @@ def main():
 
     fig_gcs_comparison()
     fig_sfi_latency_tradeoff()
+    fig_configuration_comparison()
     print(f"\nAll figures saved to {FIGURES_DIR}/")
 
 

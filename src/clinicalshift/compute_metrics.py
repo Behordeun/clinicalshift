@@ -284,6 +284,43 @@ def bootstrap_ci(
 # ---------------------------------------------------------------------
 
 
+def _per_patient_fccr(df: pd.DataFrame) -> np.ndarray:
+    """Return per-patient FCCR scores as an array (for bootstrapping)."""
+    detected_lists = extract_detected_keys(df["auditissues"])
+    gt_lists = extract_gt_keys(df["gtcontradictions"])
+
+    scores = []
+    for detected, gt in zip(detected_lists, gt_lists):
+        if not gt:
+            continue
+        detected_set = set(detected)
+        gt_set = set(gt)
+        scores.append(len(detected_set.intersection(gt_set)) / len(gt_set))
+
+    return np.array(scores) if scores else np.array([0.0])
+
+
+def _per_patient_gcs(df: pd.DataFrame) -> np.ndarray:
+    """Return per-patient GCS scores as an array (for bootstrapping)."""
+    gt_lists = extract_gt_keys(df["gtcontradictions"])
+    y_finals = df["y_final"].fillna("").tolist()
+
+    compliance_terms = [
+        "avoid", "contraindicated", "discontinue", "switch",
+        "stop", "not recommended", "should not", "withhold",
+        "alternative", "risk of lactic acidosis",
+    ]
+
+    scores = []
+    for gt, y_final in zip(gt_lists, y_finals):
+        if not gt:
+            continue
+        y_lower = y_final.lower()
+        scores.append(1.0 if any(term in y_lower for term in compliance_terms) else 0.0)
+
+    return np.array(scores) if scores else np.array([0.0])
+
+
 def summarize_condition(path: Path) -> Dict[str, Any]:
     df = pd.read_csv(path)
 
@@ -311,11 +348,16 @@ def summarize_condition(path: Path) -> Dict[str, Any]:
     else:
         sfi_ci = (float("nan"), float("nan"))
 
-    # FCCR
+    # FCCR (with bootstrap CI)
     fccr = compute_fccr(df)
+    # Per-patient FCCR for bootstrap
+    fccr_values = _per_patient_fccr(df)
+    fccr_ci = bootstrap_ci(fccr_values) if len(fccr_values) > 1 else (float("nan"), float("nan"))
 
-    # GCS
+    # GCS (with bootstrap CI)
     gcs = compute_gcs(df)
+    gcs_values = _per_patient_gcs(df)
+    gcs_ci = bootstrap_ci(gcs_values) if len(gcs_values) > 1 else (float("nan"), float("nan"))
 
     # TCA
     tca = compute_tca(df)
@@ -323,6 +365,8 @@ def summarize_condition(path: Path) -> Dict[str, Any]:
     # Latency
     lat_mean = float(df["latency"].mean())
     lat_std = float(df["latency"].std(ddof=1)) if n > 1 else 0.0
+    lat_values = df["latency"].dropna().values
+    lat_ci = bootstrap_ci(lat_values) if len(lat_values) > 1 else (float("nan"), float("nan"))
 
     return {
         "condition": condition,
@@ -331,10 +375,16 @@ def summarize_condition(path: Path) -> Dict[str, Any]:
         "SFI_ci_lower": sfi_ci[0],
         "SFI_ci_upper": sfi_ci[1],
         "FCCR": fccr,
+        "FCCR_ci_lower": fccr_ci[0],
+        "FCCR_ci_upper": fccr_ci[1],
         "GCS": gcs,
+        "GCS_ci_lower": gcs_ci[0],
+        "GCS_ci_upper": gcs_ci[1],
         "TCA": tca,
         "latency_mean": lat_mean,
         "latency_std": lat_std,
+        "latency_ci_lower": lat_ci[0],
+        "latency_ci_upper": lat_ci[1],
     }
 
 

@@ -12,9 +12,8 @@ wheels/
 .qodo/
 
 # Data artifacts (regenerated via `make data` / `make vectorstores`)
-data/chroma_db/
-data/patients.csv
-data/guidelines_*.json
+data/*
+!data/.gitkeep
 
 # Results (regenerated via `make run` / `make metrics`)
 results/*
@@ -27,3 +26,7 @@ results/*
 .DS_Store
 
 archives
+
+# Submission-specific files (venue templates, zips)
+docs/*
+!docs/.gitkeep

@@ -47,3 +47,38 @@ clean:
 
 all: install data vectorstores verify run metrics
 	@echo "=== Full pipeline complete ==="
+
+# --- Extended experiments: PubMedBERT comparison ---
+PUBMEDBERT := NeuML/pubmedbert-base-embeddings
+
+vectorstores-pubmedbert:
+	$(RUN) build-vectorstores --embed-model "$(PUBMEDBERT)"
+
+vectorstores-all:
+	$(RUN) build-vectorstores --all-models
+
+run-pubmedbert:
+	@echo "=== PubMedBERT comparison: linear + graph under institutional shift ==="
+	$(RUN) run-pipeline --regime institution_swap_instB --mode linear --n $(N_FULL) --seed $(SEED) --workers $(WORKERS) --embed-model "$(PUBMEDBERT)"
+	$(RUN) run-pipeline --regime institution_swap_instB --mode graph --n $(N_FULL) --seed $(SEED) --workers $(WORKERS) --embed-model "$(PUBMEDBERT)"
+	$(RUN) run-pipeline --regime baseline_tau_old --mode linear --n $(N_FULL) --seed $(SEED) --workers $(WORKERS) --embed-model "$(PUBMEDBERT)"
+	$(RUN) run-pipeline --regime baseline_tau_old --mode graph --n $(N_FULL) --seed $(SEED) --workers $(WORKERS) --embed-model "$(PUBMEDBERT)"
+	@echo "=== PubMedBERT runs complete ==="
+
+# --- Extended experiments: Mistral-7B model diversity ---
+MISTRAL_MODEL := mistral:latest
+
+pull-mistral:
+	@ollama list | grep -q "$(MISTRAL_MODEL)" && echo "$(MISTRAL_MODEL) already available" || ollama pull $(MISTRAL_MODEL)
+
+run-mistral:
+	@echo "=== Mistral-7B comparison: linear + graph under institutional shift ==="
+	$(RUN) run-pipeline --regime institution_swap_instB --mode linear --n $(N_FULL) --seed $(SEED) --workers $(WORKERS) --model $(MISTRAL_MODEL)
+	$(RUN) run-pipeline --regime institution_swap_instB --mode graph --n $(N_FULL) --seed $(SEED) --workers $(WORKERS) --model $(MISTRAL_MODEL)
+	$(RUN) run-pipeline --regime baseline_tau_old --mode linear --n $(N_FULL) --seed $(SEED) --workers $(WORKERS) --model $(MISTRAL_MODEL)
+	$(RUN) run-pipeline --regime baseline_tau_old --mode graph --n $(N_FULL) --seed $(SEED) --workers $(WORKERS) --model $(MISTRAL_MODEL)
+	@echo "=== Mistral-7B runs complete ==="
+
+# Run all extended experiments (embedding + model diversity)
+extended-experiments: vectorstores-pubmedbert pull-mistral run-pubmedbert run-mistral
+	@echo "=== All extended experiments complete ==="

@@ -21,14 +21,44 @@ RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
 DEFAULT_PATIENTS_PATH = DATA_DIR / "patients.csv"
 
-# Directory where your ChromaDB collections live
+# Directory where your ChromaDB collections live (default; overridden by --embed-model)
 CHROMA_DIR = ROOT / "data" / "chroma_db"
+
+# Embed model slug mapping (mirrors build_vectorstores.py)
+_EMBED_MODEL_SLUGS = {
+    "sentence-transformers/all-MiniLM-L6-v2": "minilm",
+    "NeuML/pubmedbert-base-embeddings": "pubmedbert",
+}
+
+
+def _chroma_dir_for_model(model_name: str) -> Path:
+    """Resolve the ChromaDB directory for a given embedding model."""
+    slug = _EMBED_MODEL_SLUGS.get(model_name, model_name.split("/")[-1])
+    db_path = ROOT / "data" / f"chroma_db_{slug}"
+    # Backward compatibility: if the old chroma_db directory exists and we're
+    # asking for MiniLM, use the old path
+    if slug == "minilm":
+        legacy_path = ROOT / "data" / "chroma_db"
+        if legacy_path.exists():
+            return legacy_path
+    return db_path
 
 # ---------------------------------------------------------------------
 # Ollama configuration
 # ---------------------------------------------------------------------
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL")
+_ollama_model_override: Optional[str] = None
+
+# Model slug mapping for output file naming
+_LLM_MODEL_SLUGS = {
+    "llama3:latest": "llama3",
+    "llama3:8b": "llama3",
+    "mistral:latest": "mistral",
+    "mistral:7b": "mistral",
+    "gemma2:latest": "gemma2",
+    "gemma2:9b": "gemma2",
+}
 
 VALID_REGIMES = {
     "baseline_tau_old": "tau_old",
@@ -142,17 +172,18 @@ def load_patients(path: Path) -> pd.DataFrame:
 
 
 _chroma_client: Optional[chromadb.PersistentClient] = None
+_chroma_dir_override: Optional[Path] = None
+_query_embed_model = None  # SentenceTransformer loaded when embed model != ChromaDB default
 
 
 def get_chroma_client() -> chromadb.PersistentClient:
-    """
-    Singleton Chroma persistent client.
-    """
+    """Singleton Chroma persistent client. Uses _chroma_dir_override if set."""
     global _chroma_client
     if _chroma_client is None:
-        CHROMA_DIR.mkdir(parents=True, exist_ok=True)
+        chroma_path = _chroma_dir_override or CHROMA_DIR
+        chroma_path.mkdir(parents=True, exist_ok=True)
         _chroma_client = chromadb.PersistentClient(
-            path=str(CHROMA_DIR),
+            path=str(chroma_path),
             settings=Settings(allow_reset=False),
         )
     return _chroma_client
@@ -180,9 +211,10 @@ def llm_complete(prompt: str, max_retries: int = 3, retry_delay: float = 5.0) ->
     Raises RuntimeError after max_retries so that failed calls
     are NOT silently checkpointed as complete.
     """
+    model = _ollama_model_override or OLLAMA_MODEL
     url = f"{OLLAMA_BASE_URL}/api/generate"
     payload = {
-        "model": OLLAMA_MODEL,
+        "model": model,
         "prompt": prompt,
         "stream": False,
     }
@@ -260,6 +292,7 @@ def parse_agent_call(x_raw: str) -> Dict[str, Any]:
 def rag_agent_call(x_parsed: Dict[str, Any], collection) -> List[Dict[str, Any]]:
     """
     Retrieve top-k guideline chunks from Chroma based on parsed entities.
+    Uses manual embedding when a non-default embedding model is active.
     """
     query_terms: List[str] = []
 
@@ -272,10 +305,18 @@ def rag_agent_call(x_parsed: Dict[str, Any], collection) -> List[Dict[str, Any]]
 
     query = "; ".join(query_terms)
 
-    results = collection.query(
-        query_texts=[query],
-        n_results=5,
-    )
+    # Use manual embedding if a custom model is loaded (avoids dimension mismatch)
+    if _query_embed_model is not None:
+        query_embedding = _query_embed_model.encode([query]).tolist()
+        results = collection.query(
+            query_embeddings=query_embedding,
+            n_results=5,
+        )
+    else:
+        results = collection.query(
+            query_texts=[query],
+            n_results=5,
+        )
 
     retrieved: List[Dict[str, Any]] = []
     for i in range(len(results.get("ids", [[]])[0])):
@@ -689,6 +730,7 @@ def run_condition(
     n: int,
     seed: int = 42,
     workers: int = 2,
+    output_suffix: str = "",
 ) -> Path:
     if regime not in VALID_REGIMES:
         raise ValueError(f"regime must be one of {list(VALID_REGIMES.keys())}")
@@ -708,7 +750,7 @@ def run_condition(
         collection_name = VALID_REGIMES[regime]
     collection = get_collection_for_regime(collection_name)
 
-    out_path = RESULTS_DIR / f"results_{mode}_{regime}.csv"
+    out_path = RESULTS_DIR / f"results_{mode}_{regime}{output_suffix}.csv"
     processed_ids = _load_checkpoint(out_path)
     _write_results(out_path, df_prepared, processed_ids, regime, mode, collection, workers=workers)
 
@@ -717,6 +759,8 @@ def run_condition(
 
 
 def main():
+    global _chroma_dir_override, _chroma_client
+
     parser = argparse.ArgumentParser(
         description="Run clinical agentic pipelines under shift regimes."
     )
@@ -761,7 +805,54 @@ def main():
         action="store_true",
         help="Run all mode x regime combinations",
     )
+    parser.add_argument(
+        "--embed-model",
+        type=str,
+        default=os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
+        help="Embedding model used for vectorstore (determines DB path)",
+    )
+    parser.add_argument(
+        "--model",
+        type=str,
+        default=None,
+        help="Ollama LLM model override (e.g., mistral:latest). Defaults to OLLAMA_MODEL env var.",
+    )
     args = parser.parse_args()
+
+    # Override LLM model if specified
+    global _ollama_model_override
+    if args.model:
+        _ollama_model_override = args.model
+
+    active_model = _ollama_model_override or OLLAMA_MODEL
+    llm_slug = _LLM_MODEL_SLUGS.get(active_model, active_model.split(":")[0])
+
+    # Point at the correct ChromaDB directory for this embedding model
+    _chroma_dir_override = _chroma_dir_for_model(args.embed_model)
+    _chroma_client = None  # Reset singleton if previously set
+    embed_slug = _EMBED_MODEL_SLUGS.get(args.embed_model, args.embed_model.split("/")[-1])
+
+    # Load embedding model for query-time encoding if non-default
+    global _query_embed_model
+    default_embed = "sentence-transformers/all-MiniLM-L6-v2"
+    if args.embed_model != default_embed:
+        from sentence_transformers import SentenceTransformer
+        from clinicalshift import get_device as _get_device
+        _query_embed_model = SentenceTransformer(args.embed_model, device=_get_device())
+        print(f"Loaded query embedding model: {args.embed_model}")
+    else:
+        _query_embed_model = None
+
+    print(f"LLM model: {active_model}")
+    print(f"Embedding model: {args.embed_model} (DB: {_chroma_dir_override})")
+
+    # Build output suffix: only add non-default components
+    suffix_parts = []
+    if embed_slug != "minilm":
+        suffix_parts.append(embed_slug)
+    if llm_slug != "llama3":
+        suffix_parts.append(llm_slug)
+    output_suffix = "_" + "_".join(suffix_parts) if suffix_parts else ""
 
     if args.run_all:
         for regime in VALID_REGIMES:
@@ -776,6 +867,7 @@ def main():
                     n=args.n,
                     seed=args.seed,
                     workers=args.workers,
+                    output_suffix=output_suffix,
                 )
     else:
         if not args.regime or not args.mode:
@@ -787,6 +879,7 @@ def main():
             n=args.n,
             seed=args.seed,
             workers=args.workers,
+            output_suffix=output_suffix,
         )
 
 
