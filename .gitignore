@@ -14,6 +14,8 @@ wheels/
 # Data artifacts (regenerated via `make data` / `make vectorstores`)
 data/*
 !data/.gitkeep
+!data/*.csv
+!data/*.json
 
 # Results (regenerated via `make run` / `make metrics`)
 results/*
