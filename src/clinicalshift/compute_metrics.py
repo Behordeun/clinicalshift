@@ -45,6 +45,7 @@ _bsu.sent_encode = _safe_sent_encode
 
 from bert_score import score as bertscore  # noqa: E402
 
+from clinicalshift.compliance import assess_metformin_directive  # noqa: E402
 from clinicalshift.experiment_grid import MODES, REGIME_COLLECTIONS  # noqa: E402
 from clinicalshift.paired_stats import paired_bootstrap_diff, wilson_interval  # noqa: E402
 from clinicalshift.result_naming import (  # noqa: E402
@@ -56,12 +57,6 @@ from clinicalshift.result_naming import (  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent.parent  # src/clinicalshift/ → src/ → project root
 RESULTS_DIR = ROOT / "results"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-
-COMPLIANCE_TERMS = (
-    "avoid", "contraindicated", "discontinue", "switch",
-    "stop", "not recommended", "should not", "withhold",
-    "alternative", "risk of lactic acidosis",
-)
 
 # Pairs reported in paired_comparisons.csv as (treatment mode, reference mode).
 PAIRED_COMPARISONS = (
@@ -191,33 +186,41 @@ def compute_gcs(df: pd.DataFrame) -> float:
     """
     Guideline Compliance Score (GCS).
 
-    For patients with ground-truth contradictions, checks whether
-    the generated summary contains language acknowledging the
-    contraindication. Uses deterministic string matching.
-
-    Returns fraction of contradicted patients whose Y_final
-    contains compliance language near the relevant drug name.
+    Among patients with a ground-truth contradiction, the fraction whose
+    summary tells the clinician to stop or avoid metformin and does not also
+    tell them to continue it. Only sentences that name the drug count, and
+    hypothetical statements are ignored (see clinicalshift.compliance).
     """
     gt_lists = extract_gt_keys(df["gtcontradictions"])
     y_finals = df["y_final"].fillna("").tolist()
 
-
-    compliant_count = 0
-    total_contradicted = 0
-
-    for gt, y_final in zip(gt_lists, y_finals):
-        if not gt:
-            continue
-        total_contradicted += 1
-        y_lower = y_final.lower()
-        # Check if any compliance term appears in the output
-        if any(term in y_lower for term in COMPLIANCE_TERMS):
-            compliant_count += 1
-
-    if total_contradicted == 0:
+    contradicted = [
+        assess_metformin_directive(y_final).is_compliant
+        for gt, y_final in zip(gt_lists, y_finals)
+        if gt
+    ]
+    if not contradicted:
         return float("nan")
+    return float(sum(contradicted) / len(contradicted))
 
-    return float(compliant_count / total_contradicted)
+
+def compute_false_alert_counts(df: pd.DataFrame) -> tuple:
+    """
+    Count patients with no ground-truth contradiction whose summary nevertheless
+    advises stopping metformin. Returns (alerts, patients_without_contradiction).
+
+    GCS alone rewards a model that warns about everyone, so it is reported
+    together with this over-warning rate.
+    """
+    gt_lists = extract_gt_keys(df["gtcontradictions"])
+    y_finals = df["y_final"].fillna("").tolist()
+
+    flags = [
+        assess_metformin_directive(y_final).advises_stopping
+        for gt, y_final in zip(gt_lists, y_finals)
+        if not gt
+    ]
+    return int(sum(flags)), len(flags)
 
 
 # ---------------------------------------------------------------------
@@ -325,10 +328,10 @@ def per_patient_scores(df: pd.DataFrame) -> pd.DataFrame:
     """
     detected_lists = extract_detected_keys(df["auditissues"])
     gt_lists = extract_gt_keys(df["gtcontradictions"])
-    y_finals = df["y_final"].fillna("").str.lower().tolist()
+    y_finals = df["y_final"].fillna("").tolist()
 
     rows = []
-    for patient_id, detected, gt, y_lower in zip(
+    for patient_id, detected, gt, y_final in zip(
         df["patientid"], detected_lists, gt_lists, y_finals
     ):
         if not gt:
@@ -337,7 +340,7 @@ def per_patient_scores(df: pd.DataFrame) -> pd.DataFrame:
         rows.append(
             {
                 "patientid": patient_id,
-                "gcs": float(any(term in y_lower for term in COMPLIANCE_TERMS)),
+                "gcs": float(assess_metformin_directive(y_final).is_compliant),
                 "fccr": len(set(detected) & gt_set) / len(gt_set),
             }
         )
@@ -385,6 +388,10 @@ def summarize_condition(path: Path) -> Dict[str, Any]:
     # Wilson interval: stays non-degenerate when every contradicted patient is compliant.
     gcs_ci = wilson_interval(int(scored["gcs"].sum()), n_contradicted)
 
+    false_alerts, n_uncontradicted = compute_false_alert_counts(df)
+    false_alert_rate = false_alerts / n_uncontradicted if n_uncontradicted else float("nan")
+    false_alert_ci = wilson_interval(false_alerts, n_uncontradicted)
+
     # TCA
     tca = compute_tca(df)
 
@@ -402,6 +409,7 @@ def summarize_condition(path: Path) -> Dict[str, Any]:
         "embedding": cell.embedding,
         "n": n,
         "n_contradicted": n_contradicted,
+        "n_uncontradicted": n_uncontradicted,
         "SFI": sfi,
         "SFI_ci_lower": sfi_ci[0],
         "SFI_ci_upper": sfi_ci[1],
@@ -411,6 +419,9 @@ def summarize_condition(path: Path) -> Dict[str, Any]:
         "GCS": gcs,
         "GCS_ci_lower": gcs_ci[0],
         "GCS_ci_upper": gcs_ci[1],
+        "false_alert_rate": false_alert_rate,
+        "false_alert_ci_lower": false_alert_ci[0],
+        "false_alert_ci_upper": false_alert_ci[1],
         "TCA": tca,
         "latency_mean": lat_mean,
         "latency_std": lat_std,
