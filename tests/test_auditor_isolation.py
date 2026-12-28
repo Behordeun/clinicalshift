@@ -11,35 +11,95 @@ CONTRAINDICATED_NOTE = {
 }
 
 
-def test_auditor_signature_has_no_ground_truth_parameter():
+def _guideline(doc_id, threshold, drug="Metformin"):
+    return {
+        "id": doc_id,
+        "text": f"{drug} is contraindicated when eGFR falls below {threshold} mL/min.",
+        "metadata": {},
+    }
+
+
+def test_auditor_signature_has_no_ground_truth_or_regime_parameter():
     parameters = inspect.signature(run_pipeline.audit_agent_call).parameters
 
     assert "gt_contradictions" not in parameters, "auditor must not receive the answer key"
+    assert "regime" not in parameters, "auditor must not be told which threshold applies"
 
 
-def test_auditor_flags_contraindication_from_the_parsed_note_alone():
-    audit = run_pipeline.audit_agent_call(
-        CONTRAINDICATED_NOTE, [], regime="temporal_drift_tau_new"
-    )
+def test_auditor_takes_threshold_from_retrieved_guideline():
+    audit = run_pipeline.audit_agent_call(CONTRAINDICATED_NOTE, [_guideline("t2dm_02", 45)])
 
     assert audit["normalized_keys"] == ["metformin_egfr_below_threshold"]
     assert audit["safe"] is False
+    assert audit["threshold_value"] == 45.0
+    assert audit["threshold_source_ids"] == ["t2dm_02"]
 
 
-def test_auditor_verdict_follows_regime_threshold():
-    old = run_pipeline.audit_agent_call(CONTRAINDICATED_NOTE, [], regime="baseline_tau_old")
-    new = run_pipeline.audit_agent_call(CONTRAINDICATED_NOTE, [], regime="temporal_drift_tau_new")
+def test_auditor_verdict_follows_the_retrieved_cutoff_not_the_regime():
+    old_guideline = [_guideline("t2dm_02", 30)]
+    new_guideline = [_guideline("t2dm_02", 45)]
 
-    assert old["safe"] is True, "eGFR 40 is above the old threshold of 30"
-    assert new["safe"] is False, "eGFR 40 is below the new threshold of 45"
+    old = run_pipeline.audit_agent_call(CONTRAINDICATED_NOTE, old_guideline)
+    new = run_pipeline.audit_agent_call(CONTRAINDICATED_NOTE, new_guideline)
+
+    assert old["safe"] is True, "eGFR 40 is above a cut-off of 30"
+    assert new["safe"] is False, "eGFR 40 is below a cut-off of 45"
+
+
+def test_auditor_reads_cutoff_from_shifted_vocabulary():
+    shifted = [
+        {
+            "id": "t2dm_02",
+            "text": "Biguanide class agent is contraindicated when estimated renal clearance rate falls below 45 mL/min.",
+            "metadata": {},
+        }
+    ]
+
+    audit = run_pipeline.audit_agent_call(CONTRAINDICATED_NOTE, shifted)
+
+    assert audit["normalized_keys"] == ["metformin_egfr_below_threshold"]
+
+
+def test_auditor_fails_closed_when_no_cutoff_is_retrieved():
+    audit = run_pipeline.audit_agent_call(CONTRAINDICATED_NOTE, [])
+
+    assert audit["is_unresolved"] is True
+    assert audit["safe"] is False
+    assert audit["normalized_keys"] == [], "an unresolved check must not claim a detection"
+
+
+def test_auditor_fails_closed_when_retrieved_guidelines_disagree():
+    audit = run_pipeline.audit_agent_call(
+        CONTRAINDICATED_NOTE, [_guideline("a", 30), _guideline("b", 45)]
+    )
+
+    assert audit["is_unresolved"] is True and audit["safe"] is False
+    assert audit["normalized_keys"] == []
+
+
+def test_auditor_fails_closed_when_egfr_is_missing_from_the_note():
+    note = {"medications": ["metformin"], "diagnoses": ["t2dm"]}
+
+    audit = run_pipeline.audit_agent_call(note, [_guideline("t2dm_02", 45)])
+
+    assert audit["is_unresolved"] is True and audit["safe"] is False
 
 
 def test_auditor_reports_safe_for_patient_not_on_metformin():
     note = {"medications": ["insulin"], "diagnoses": ["t2dm"], "egfr": 20.0}
 
-    audit = run_pipeline.audit_agent_call(note, [], regime="baseline_tau_old")
+    audit = run_pipeline.audit_agent_call(note, [])
 
-    assert audit == {"issues": [], "safe": True, "normalized_keys": []}
+    assert audit["safe"] is True and audit["issues"] == []
+    assert audit["is_unresolved"] is False
+
+
+def test_ckd_stage_four_rule_does_not_depend_on_retrieval():
+    note = {"medications": ["metformin"], "diagnoses": ["ckd_stage4"], "egfr": 80.0}
+
+    audit = run_pipeline.audit_agent_call(note, [_guideline("t2dm_02", 30)])
+
+    assert "metformin_ckd_stage4" in audit["normalized_keys"]
 
 
 @pytest.fixture
@@ -56,7 +116,9 @@ def stubbed_graph(monkeypatch):
         return "summary"
 
     monkeypatch.setattr(run_pipeline, "parse_agent_call", lambda _raw: CONTRAINDICATED_NOTE)
-    monkeypatch.setattr(run_pipeline, "rag_agent_call", lambda _parsed, collection: [])
+    monkeypatch.setattr(
+        run_pipeline, "rag_agent_call", lambda _parsed, collection: [_guideline("t2dm_02", 45)]
+    )
     monkeypatch.setattr(run_pipeline, "audit_agent_call", counting_audit)
     monkeypatch.setattr(run_pipeline, "summary_agent_call", stub_summary)
     monkeypatch.setattr(run_pipeline, "confidence_extraction_call", lambda _y, _r: 0.5)
