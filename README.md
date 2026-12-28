@@ -38,6 +38,7 @@ graph TD
 | `single` | LLM only — no retrieval, no safety | ❌ | ❌ | ❌ |
 | `naive_rag` | Static baseline KB regardless of shift | ✅ | Post-hoc | ❌ |
 | `linear` | Shift-aware RAG, audit for eval only | ✅ | Post-hoc | ❌ |
+| `linear_audit_prompt` | Control: linear chain with the auditor output placed in the summary prompt, single pass | ✅ | ✅ | ❌ |
 | `graph` | Full safety floor with iterative correction | ✅ | ✅ | ✅ |
 
 | Regime | Mechanism |

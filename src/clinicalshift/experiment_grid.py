@@ -1,0 +1,36 @@
+"""Names that define the experiment grid, shared by the runner and the metrics code."""
+
+from typing import Dict, Tuple
+
+MODES: Tuple[str, ...] = (
+    "single",
+    "naive_rag",
+    "linear",
+    "linear_audit_prompt",
+    "graph",
+)
+
+# Regime name -> vectorstore collection queried under that regime.
+REGIME_COLLECTIONS: Dict[str, str] = {
+    "baseline_tau_old": "tau_old",
+    "temporal_drift_tau_new": "tau_new",
+    "institution_swap_instB": "instB",
+    "schema_erasure": "schema_erased",
+}
+
+EMBED_MODEL_SLUGS: Dict[str, str] = {
+    "sentence-transformers/all-MiniLM-L6-v2": "minilm",
+    "NeuML/pubmedbert-base-embeddings": "pubmedbert",
+}
+
+LLM_MODEL_SLUGS: Dict[str, str] = {
+    "llama3:latest": "llama3",
+    "llama3:8b": "llama3",
+    "mistral:latest": "mistral",
+    "mistral:7b": "mistral",
+    "gemma2:latest": "gemma2",
+    "gemma2:9b": "gemma2",
+}
+
+DEFAULT_EMBED_SLUG = "minilm"
+DEFAULT_LLM_SLUG = "llama3"
