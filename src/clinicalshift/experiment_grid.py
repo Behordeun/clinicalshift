@@ -34,4 +34,7 @@ LLM_MODEL_SLUGS: Dict[str, str] = {
 }
 
 DEFAULT_EMBED_SLUG = "minilm"
+
+# Result-file token for runs drawn with the contradicted/control stratified sampler.
+STRATIFIED_SLUG = "strat"
 DEFAULT_LLM_SLUG = "llama3"

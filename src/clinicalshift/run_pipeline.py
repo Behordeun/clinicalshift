@@ -17,8 +17,10 @@ from clinicalshift.experiment_grid import (
     LLM_MODEL_SLUGS,
     MODES,
     REGIME_COLLECTIONS,
+    STRATIFIED_SLUG,
 )
 from clinicalshift.guideline_thresholds import extract_metformin_egfr_threshold
+from clinicalshift.sampling import stratified_sample
 
 load_dotenv()
 
@@ -762,6 +764,8 @@ def run_condition(
     seed: int = 42,
     workers: int = 2,
     output_suffix: str = "",
+    n_contradicted: int = 0,
+    n_control: int = 0,
 ) -> Path:
     if regime not in VALID_REGIMES:
         raise ValueError(f"regime must be one of {list(VALID_REGIMES.keys())}")
@@ -769,10 +773,15 @@ def run_condition(
         raise ValueError(f"mode must be one of {VALID_MODES}")
 
     df = load_patients(patients_path)
-    if 0 < n < len(df):
+    is_stratified = n_contradicted > 0
+    if not is_stratified and 0 < n < len(df):
         df = df.sample(n=n, random_state=seed).reset_index(drop=True)
 
     df_prepared = df.apply(prepare_patient_row, axis=1, regime=regime)
+    if is_stratified:
+        df_prepared = stratified_sample(
+            df_prepared, n_contradicted=n_contradicted, n_control=n_control, seed=seed
+        )
 
     # Naive RAG always queries the baseline (tau_old) collection regardless of regime
     if mode == "naive_rag":
@@ -818,6 +827,18 @@ def main():
         type=int,
         default=2000,
         help="Number of patients to run (0 = all)",
+    )
+    parser.add_argument(
+        "--n-contradicted",
+        type=int,
+        default=0,
+        help="Stratified sampling: contradicted patients per regime (overrides --n)",
+    )
+    parser.add_argument(
+        "--n-control",
+        type=int,
+        default=0,
+        help="Stratified sampling: patients without a contradiction per regime",
     )
     parser.add_argument(
         "--seed",
@@ -883,6 +904,10 @@ def main():
         suffix_parts.append(embed_slug)
     if llm_slug != "llama3":
         suffix_parts.append(llm_slug)
+    if args.n_contradicted > 0:
+        if args.n_control <= 0:
+            parser.error("--n-control must be positive when --n-contradicted is set")
+        suffix_parts.append(STRATIFIED_SLUG)
     output_suffix = "_" + "_".join(suffix_parts) if suffix_parts else ""
 
     if args.run_all:
@@ -899,6 +924,8 @@ def main():
                     seed=args.seed,
                     workers=args.workers,
                     output_suffix=output_suffix,
+                    n_contradicted=args.n_contradicted,
+                    n_control=args.n_control,
                 )
     else:
         if not args.regime or not args.mode:
@@ -911,6 +938,8 @@ def main():
             seed=args.seed,
             workers=args.workers,
             output_suffix=output_suffix,
+            n_contradicted=args.n_contradicted,
+            n_control=args.n_control,
         )
 
 

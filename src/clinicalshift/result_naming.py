@@ -9,6 +9,7 @@ from clinicalshift.experiment_grid import (
     LLM_MODEL_SLUGS,
     MODES,
     REGIME_COLLECTIONS,
+    STRATIFIED_SLUG,
 )
 
 RESULT_PREFIX = "results_"
@@ -24,10 +25,15 @@ class ResultCell:
     regime: str
     llm: str
     embedding: str
+    sampling: str = "random"
 
     @property
     def is_default_config(self) -> bool:
-        return self.llm == DEFAULT_LLM_SLUG and self.embedding == DEFAULT_EMBED_SLUG
+        return (
+            self.llm == DEFAULT_LLM_SLUG
+            and self.embedding == DEFAULT_EMBED_SLUG
+            and self.sampling == "random"
+        )
 
     @property
     def label(self) -> str:
@@ -36,6 +42,8 @@ class ResultCell:
             parts.append(self.embedding)
         if self.llm != DEFAULT_LLM_SLUG:
             parts.append(self.llm)
+        if self.sampling == "stratified":
+            parts.append(STRATIFIED_SLUG)
         return "_".join(parts)
 
 
@@ -64,6 +72,7 @@ def parse_result_stem(stem: str) -> ResultCell:
 
     embedding = DEFAULT_EMBED_SLUG
     llm = DEFAULT_LLM_SLUG
+    sampling = "random"
     known_embeddings = set(EMBED_MODEL_SLUGS.values())
     known_llms = set(LLM_MODEL_SLUGS.values())
     for token in filter(None, suffix.split("_")):
@@ -71,10 +80,14 @@ def parse_result_stem(stem: str) -> ResultCell:
             embedding = token
         elif token in known_llms:
             llm = token
+        elif token == STRATIFIED_SLUG:
+            sampling = "stratified"
         else:
             raise UnknownResultNameError(
                 f"Unrecognised suffix '{token}' in '{stem}'. "
                 "Add the model slug to experiment_grid.py."
             )
 
-    return ResultCell(mode=mode, regime=regime, llm=llm, embedding=embedding)
+    return ResultCell(
+        mode=mode, regime=regime, llm=llm, embedding=embedding, sampling=sampling
+    )
