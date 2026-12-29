@@ -61,3 +61,36 @@ def test_paired_difference_is_reproducible_with_a_fixed_seed():
     b = rng.integers(0, 2, size=100).astype(float)
 
     assert paired_bootstrap_diff(a, b, seed=7) == paired_bootstrap_diff(a, b, seed=7)
+
+
+def test_wilson_interval_rejects_successes_above_trials():
+    with pytest.raises(ValueError):
+        wilson_interval(11, 10)
+
+
+def test_wilson_interval_rejects_negative_successes():
+    with pytest.raises(ValueError):
+        wilson_interval(-1, 10)
+
+
+def test_paired_interval_stays_tight_for_correlated_scores_with_constant_gap():
+    rng = np.random.default_rng(5)
+    reference = rng.integers(0, 2, size=400).astype(float) * 0.5
+    treatment = reference + 0.25
+
+    diff, lower, upper = paired_bootstrap_diff(treatment, reference)
+
+    assert diff == pytest.approx(0.25)
+    assert upper - lower < 1e-9, "pairing must remove the shared between-patient variation"
+
+
+def test_batched_bootstrap_matches_the_exact_mean_on_a_large_cohort(monkeypatch):
+    from clinicalshift import paired_stats
+
+    monkeypatch.setattr(paired_stats, "BOOTSTRAP_BATCH_ENTRIES", 10_000)
+    treatment = np.ones(5000)
+    reference = np.zeros(5000)
+
+    diff, lower, upper = paired_bootstrap_diff(treatment, reference, n_resamples=500)
+
+    assert diff == pytest.approx(1.0) and lower == pytest.approx(1.0) and upper == pytest.approx(1.0)

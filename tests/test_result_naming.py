@@ -65,3 +65,11 @@ def test_unknown_suffix_is_rejected():
 def test_unknown_mode_is_rejected():
     with pytest.raises(UnknownResultNameError):
         parse_result_stem("results_oracle_baseline_tau_old")
+
+
+def test_embedding_and_llm_slugs_never_overlap():
+    from clinicalshift.experiment_grid import EMBED_MODEL_SLUGS, LLM_MODEL_SLUGS
+
+    shared = set(EMBED_MODEL_SLUGS.values()) & set(LLM_MODEL_SLUGS.values())
+
+    assert not shared, f"slugs used for both an embedding and an LLM: {sorted(shared)}"

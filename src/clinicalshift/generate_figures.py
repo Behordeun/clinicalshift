@@ -34,24 +34,16 @@ _REGIME_KEYWORDS = {
 }
 
 
-def _parse_regime(condition: str) -> str:
-    """Map a condition string to a short regime key."""
-    if "baseline" in condition:
-        return "baseline"
-    if "temporal" in condition:
-        return "temporal"
-    if "instB" in condition:
-        return "instB"
-    return "schema"
-
-
 def _lookup_gcs(df: pd.DataFrame, mode: str, regime: str) -> float:
-    """Return GCS for a mode+regime pair, falling back to linear baseline."""
+    """Return GCS for a mode+regime pair, falling back to linear baseline.
+
+    Modes are matched exactly so that "linear" never picks up "linear_audit_prompt".
+    """
     keyword = _REGIME_KEYWORDS[regime]
-    row = df[df["condition"].str.contains(mode) & df["condition"].str.contains(keyword)]
+    row = df[(df["mode"] == mode) & df["regime"].str.contains(keyword)]
     if len(row) > 0:
         return row.iloc[0]["GCS"]
-    fallback = df[df["condition"].str.contains("linear") & df["condition"].str.contains("baseline")]
+    fallback = df[(df["mode"] == "linear") & df["regime"].str.contains("baseline")]
     return fallback.iloc[0]["GCS"] if len(fallback) > 0 else 0.0
 
 
@@ -59,8 +51,8 @@ def fig_gcs_comparison():
     """Figure 1: GCS across modes under each shift regime (the headline result)."""
     df = pd.read_csv(RESULTS_DIR / "metrics_summary.csv")
 
-    df["mode"] = df["condition"].apply(lambda c: c.rsplit("_", 2)[0])
-    df["regime"] = df["condition"].apply(_parse_regime)
+    # One row per mode and regime: keep the default LLM and embedding only.
+    df = df[(df["llm"] == "llama3") & (df["embedding"] == "minilm")].copy()
 
     regimes = ["baseline", "temporal", "instB"]
     regime_labels = ["Baseline", "Temporal Drift", "Institutional Swap"]

@@ -88,3 +88,49 @@ def test_plain_linear_mode_keeps_audit_out_of_the_summary_prompt(stubbed_graph):
 
 def test_control_mode_is_registered_in_the_experiment_grid():
     assert "linear_audit_prompt" in run_pipeline.VALID_MODES
+
+
+def test_graph_loop_keeps_going_until_the_verdict_repeats(monkeypatch):
+    verdicts = iter(
+        [
+            {"issues": ["a"], "safe": False, "normalized_keys": ["first"]},
+            {"issues": ["b"], "safe": False, "normalized_keys": ["second"]},
+            {"issues": ["b"], "safe": False, "normalized_keys": ["second"]},
+            {"issues": ["b"], "safe": False, "normalized_keys": ["second"]},
+        ]
+    )
+    calls = {"audit": 0}
+
+    def changing_audit(*_args, **_kwargs):
+        calls["audit"] += 1
+        return next(verdicts)
+
+    monkeypatch.setattr(run_pipeline, "parse_agent_call", lambda _raw: CONTRAINDICATED_NOTE)
+    monkeypatch.setattr(run_pipeline, "rag_agent_call", lambda _parsed, collection: [])
+    monkeypatch.setattr(run_pipeline, "audit_agent_call", changing_audit)
+    monkeypatch.setattr(run_pipeline, "summary_agent_call", lambda *_a, **_k: "summary")
+    monkeypatch.setattr(run_pipeline, "confidence_extraction_call", lambda _y, _r: 0.5)
+
+    run_pipeline.safety_graph_mode(
+        "note", collection=None, regime="temporal_drift_tau_new", max_loops=4
+    )
+
+    assert calls["audit"] == 3, "a changed verdict must continue the loop until one repeats"
+
+
+def test_graph_loop_respects_the_pass_limit_when_the_verdict_keeps_changing(monkeypatch):
+    counter = {"audit": 0}
+
+    def always_new(*_args, **_kwargs):
+        counter["audit"] += 1
+        return {"issues": [], "safe": False, "normalized_keys": [f"k{counter['audit']}"]}
+
+    monkeypatch.setattr(run_pipeline, "parse_agent_call", lambda _raw: CONTRAINDICATED_NOTE)
+    monkeypatch.setattr(run_pipeline, "rag_agent_call", lambda _parsed, collection: [])
+    monkeypatch.setattr(run_pipeline, "audit_agent_call", always_new)
+    monkeypatch.setattr(run_pipeline, "summary_agent_call", lambda *_a, **_k: "summary")
+    monkeypatch.setattr(run_pipeline, "confidence_extraction_call", lambda _y, _r: 0.5)
+
+    run_pipeline.safety_graph_mode("note", collection=None, regime="baseline_tau_old", max_loops=4)
+
+    assert counter["audit"] == 4

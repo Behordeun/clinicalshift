@@ -47,7 +47,11 @@ from bert_score import score as bertscore  # noqa: E402
 
 from clinicalshift.experiment_grid import MODES, REGIME_COLLECTIONS  # noqa: E402
 from clinicalshift.paired_stats import paired_bootstrap_diff, wilson_interval  # noqa: E402
-from clinicalshift.result_naming import RESULT_PREFIX, parse_result_stem  # noqa: E402
+from clinicalshift.result_naming import (  # noqa: E402
+    RESULT_PREFIX,
+    UnknownResultNameError,
+    parse_result_stem,
+)
 
 ROOT = Path(__file__).resolve().parent.parent.parent  # src/clinicalshift/ → src/ → project root
 RESULTS_DIR = ROOT / "results"
@@ -588,26 +592,30 @@ def make_per_regime_plots(df_stats: pd.DataFrame):
 
 
 def main():
-    stats: List[Dict[str, Any]] = []
+    result_paths: List[Path] = []
+    for path in sorted(RESULTS_DIR.glob(f"{RESULT_PREFIX}*.csv")):
+        try:
+            parse_result_stem(path.stem)
+        except UnknownResultNameError as exc:
+            print(f"Skipping {path.name}: {exc}")
+            continue
+        result_paths.append(path)
 
-    result_paths = sorted(RESULTS_DIR.glob(f"{RESULT_PREFIX}*.csv"))
-    for path in result_paths:
-        stats.append(summarize_condition(path))
-
-    if not stats:
-        print(f"No result files found in {RESULTS_DIR}")
+    if not result_paths:
+        print(f"No recognised result files found in {RESULTS_DIR}")
         return
 
-    df_stats = pd.DataFrame(stats)
+    df_stats = pd.DataFrame([summarize_condition(path) for path in result_paths])
     print(df_stats.to_string(index=False))
-
-    out_path = RESULTS_DIR / "metrics_summary.csv"
-    df_stats.to_csv(out_path, index=False)
-    print(f"Saved {out_path}")
-
     paired = compute_paired_comparisons(result_paths)
+
+    # Both reports are built before either is written, so a failure cannot leave
+    # a fresh summary next to a comparison table from an earlier run.
+    out_path = RESULTS_DIR / "metrics_summary.csv"
     paired_path = RESULTS_DIR / "paired_comparisons.csv"
+    df_stats.to_csv(out_path, index=False)
     paired.to_csv(paired_path, index=False)
+    print(f"Saved {out_path}")
     print(f"Saved {paired_path}")
 
     make_overall_plots(df_stats)

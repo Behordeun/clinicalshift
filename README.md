@@ -22,7 +22,7 @@ graph TD
     E -->|ChromaDB + GPU embedding| F[data/chroma_db/]
     B --> G[run-pipeline]
     F --> G
-    G -->|4 modes × 4 regimes| H[results/results_*.csv]
+    G -->|5 modes × 4 regimes| H[results/results_*.csv]
     H --> I[compute-metrics]
     I --> J[results/metrics_summary.csv]
     H --> K[generate-figures]
@@ -31,7 +31,7 @@ graph TD
 
 ---
 
-## Experiment Matrix (4 modes × 4 regimes)
+## Experiment Matrix (5 modes × 4 regimes)
 
 | Mode | Description | RAG | Audit | Safety Loop |
 | ------ | ------------- | ----- | ------- | ------------- |
@@ -101,7 +101,7 @@ clinicalshift/
 │   ├── generate_patients.py    # 50K synthetic T2DM+CKD+HTN cohort
 │   ├── generate_guidelines.py  # 60 clinical guidelines × 5 collections
 │   ├── build_vectorstores.py   # ChromaDB with hash-based rebuild skip
-│   ├── run_pipeline.py         # 4 modes, parallel workers, checkpoint/resume
+│   ├── run_pipeline.py         # 5 modes, parallel workers, checkpoint/resume
 │   ├── compute_metrics.py      # SFI, FCCR, GCS, TCA, bootstrap CIs
 │   └── generate_figures.py     # Publication-quality matplotlib figures
 ├── docs/
@@ -138,6 +138,8 @@ make all
 ```
 
 Results appear in `results/metrics_summary.csv`. Figures in `figures/`.
+
+Runs resume from the result files already in the output folder and skip patients they contain. After a change to the auditor, prompts or metrics, rerun into an empty results folder so earlier rows are not carried over.
 
 ---
 
