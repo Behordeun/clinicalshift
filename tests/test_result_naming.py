@@ -82,3 +82,12 @@ def test_stratified_token_marks_sampling_and_keeps_labels_distinct():
     assert random_cell.sampling == "random" and stratified.sampling == "stratified"
     assert random_cell.label != stratified.label
     assert not stratified.is_default_config
+
+
+def test_expanded_retrieval_token_is_read_and_kept_out_of_default_config():
+    plain = parse_result_stem("results_graph_institution_swap_instB")
+    expanded = parse_result_stem("results_graph_institution_swap_instB_mistral_qx")
+
+    assert plain.retrieval == "plain" and expanded.retrieval == "expanded"
+    assert plain.label != expanded.label
+    assert not expanded.is_default_config

@@ -52,7 +52,9 @@ def fig_gcs_comparison():
     df = pd.read_csv(RESULTS_DIR / "metrics_summary.csv")
 
     # One row per mode and regime: keep the default LLM and embedding only.
-    df = df[(df["llm"] == "llama3") & (df["embedding"] == "minilm")].copy()
+    df = df[
+        (df["llm"] == "llama3") & (df["embedding"] == "minilm") & (df["retrieval"] == "plain")
+    ].copy()
 
     regimes = ["baseline", "temporal", "instB"]
     regime_labels = ["Baseline", "Temporal Drift", "Institutional Swap"]

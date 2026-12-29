@@ -37,4 +37,6 @@ DEFAULT_EMBED_SLUG = "minilm"
 
 # Result-file token for runs drawn with the contradicted/control stratified sampler.
 STRATIFIED_SLUG = "strat"
+# Result-file token for runs whose retrieval used the synonym lexicon.
+EXPANDED_RETRIEVAL_SLUG = "qx"
 DEFAULT_LLM_SLUG = "llama3"
