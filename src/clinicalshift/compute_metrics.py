@@ -45,9 +45,31 @@ _bsu.sent_encode = _safe_sent_encode
 
 from bert_score import score as bertscore  # noqa: E402
 
+from clinicalshift.experiment_grid import MODES, REGIME_COLLECTIONS  # noqa: E402
+from clinicalshift.paired_stats import paired_bootstrap_diff, wilson_interval  # noqa: E402
+from clinicalshift.result_naming import (  # noqa: E402
+    RESULT_PREFIX,
+    UnknownResultNameError,
+    parse_result_stem,
+)
+
 ROOT = Path(__file__).resolve().parent.parent.parent  # src/clinicalshift/ → src/ → project root
 RESULTS_DIR = ROOT / "results"
 RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+COMPLIANCE_TERMS = (
+    "avoid", "contraindicated", "discontinue", "switch",
+    "stop", "not recommended", "should not", "withhold",
+    "alternative", "risk of lactic acidosis",
+)
+
+# Pairs reported in paired_comparisons.csv as (treatment mode, reference mode).
+PAIRED_COMPARISONS = (
+    ("graph", "linear"),
+    ("graph", "linear_audit_prompt"),
+    ("linear_audit_prompt", "linear"),
+    ("linear", "naive_rag"),
+)
 
 TEXT_FMT_3F = "%{text:.3f}"
 TEXT_FMT_3F_S = "%{text:.3f}s"
@@ -179,11 +201,6 @@ def compute_gcs(df: pd.DataFrame) -> float:
     gt_lists = extract_gt_keys(df["gtcontradictions"])
     y_finals = df["y_final"].fillna("").tolist()
 
-    compliance_terms = [
-        "avoid", "contraindicated", "discontinue", "switch",
-        "stop", "not recommended", "should not", "withhold",
-        "alternative", "risk of lactic acidosis",
-    ]
 
     compliant_count = 0
     total_contradicted = 0
@@ -194,7 +211,7 @@ def compute_gcs(df: pd.DataFrame) -> float:
         total_contradicted += 1
         y_lower = y_final.lower()
         # Check if any compliance term appears in the output
-        if any(term in y_lower for term in compliance_terms):
+        if any(term in y_lower for term in COMPLIANCE_TERMS):
             compliant_count += 1
 
     if total_contradicted == 0:
@@ -300,31 +317,38 @@ def _per_patient_fccr(df: pd.DataFrame) -> np.ndarray:
     return np.array(scores) if scores else np.array([0.0])
 
 
-def _per_patient_gcs(df: pd.DataFrame) -> np.ndarray:
-    """Return per-patient GCS scores as an array (for bootstrapping)."""
+def per_patient_scores(df: pd.DataFrame) -> pd.DataFrame:
+    """Per-patient GCS and FCCR for patients with a ground-truth contradiction.
+
+    Indexed by patient id so two conditions run on the same patients can be
+    matched row for row in a paired comparison.
+    """
+    detected_lists = extract_detected_keys(df["auditissues"])
     gt_lists = extract_gt_keys(df["gtcontradictions"])
-    y_finals = df["y_final"].fillna("").tolist()
+    y_finals = df["y_final"].fillna("").str.lower().tolist()
 
-    compliance_terms = [
-        "avoid", "contraindicated", "discontinue", "switch",
-        "stop", "not recommended", "should not", "withhold",
-        "alternative", "risk of lactic acidosis",
-    ]
-
-    scores = []
-    for gt, y_final in zip(gt_lists, y_finals):
+    rows = []
+    for patient_id, detected, gt, y_lower in zip(
+        df["patientid"], detected_lists, gt_lists, y_finals
+    ):
         if not gt:
             continue
-        y_lower = y_final.lower()
-        scores.append(1.0 if any(term in y_lower for term in compliance_terms) else 0.0)
-
-    return np.array(scores) if scores else np.array([0.0])
+        gt_set = set(gt)
+        rows.append(
+            {
+                "patientid": patient_id,
+                "gcs": float(any(term in y_lower for term in COMPLIANCE_TERMS)),
+                "fccr": len(set(detected) & gt_set) / len(gt_set),
+            }
+        )
+    return pd.DataFrame(rows, columns=["patientid", "gcs", "fccr"]).set_index("patientid")
 
 
 def summarize_condition(path: Path) -> Dict[str, Any]:
     df = pd.read_csv(path)
 
-    condition = df["condition"].iloc[0] if "condition" in df.columns else path.stem
+    cell = parse_result_stem(path.stem)
+    condition = cell.label
     n = len(df)
 
     # SFI (BERTScore F1)
@@ -356,8 +380,10 @@ def summarize_condition(path: Path) -> Dict[str, Any]:
 
     # GCS (with bootstrap CI)
     gcs = compute_gcs(df)
-    gcs_values = _per_patient_gcs(df)
-    gcs_ci = bootstrap_ci(gcs_values) if len(gcs_values) > 1 else (float("nan"), float("nan"))
+    scored = per_patient_scores(df)
+    n_contradicted = len(scored)
+    # Wilson interval: stays non-degenerate when every contradicted patient is compliant.
+    gcs_ci = wilson_interval(int(scored["gcs"].sum()), n_contradicted)
 
     # TCA
     tca = compute_tca(df)
@@ -370,7 +396,12 @@ def summarize_condition(path: Path) -> Dict[str, Any]:
 
     return {
         "condition": condition,
+        "mode": cell.mode,
+        "regime": cell.regime,
+        "llm": cell.llm,
+        "embedding": cell.embedding,
         "n": n,
+        "n_contradicted": n_contradicted,
         "SFI": sfi,
         "SFI_ci_lower": sfi_ci[0],
         "SFI_ci_upper": sfi_ci[1],
@@ -389,31 +420,53 @@ def summarize_condition(path: Path) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------
-# Condition parsing: mode + regime
+# Paired comparisons
 # ---------------------------------------------------------------------
 
 
-def split_condition(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Split condition strings of the form 'mode_regime' into separate columns.
-    """
-    modes: List[str] = []
-    regimes: List[str] = []
+def compute_paired_comparisons(paths: List[Path]) -> pd.DataFrame:
+    """Matched-patient differences between modes within each regime/model/embedding cell."""
+    scores_by_cell: Dict[tuple, pd.DataFrame] = {}
+    for path in paths:
+        cell = parse_result_stem(path.stem)
+        scores_by_cell[(cell.regime, cell.llm, cell.embedding, cell.mode)] = per_patient_scores(
+            pd.read_csv(path)
+        )
 
-    for cond in df["condition"]:
-        parts = str(cond).split("_", 1)
-        if len(parts) == 2:
-            mode, regime = parts
-        else:
-            mode = "graph"
-            regime = parts[0]
-        modes.append(mode)
-        regimes.append(regime)
+    rows: List[Dict[str, Any]] = []
+    for (regime, llm, embedding, mode), treatment in sorted(scores_by_cell.items()):
+        for treatment_mode, reference_mode in PAIRED_COMPARISONS:
+            if mode != treatment_mode:
+                continue
+            reference = scores_by_cell.get((regime, llm, embedding, reference_mode))
+            if reference is None:
+                continue
+            matched = treatment.index.intersection(reference.index)
+            for metric in ("gcs", "fccr"):
+                diff, lower, upper = paired_bootstrap_diff(
+                    treatment.loc[matched, metric].to_numpy(),
+                    reference.loc[matched, metric].to_numpy(),
+                )
+                rows.append(
+                    {
+                        "regime": regime,
+                        "llm": llm,
+                        "embedding": embedding,
+                        "treatment": treatment_mode,
+                        "reference": reference_mode,
+                        "metric": metric.upper(),
+                        "n_matched": len(matched),
+                        "mean_diff": diff,
+                        "ci_lower": lower,
+                        "ci_upper": upper,
+                    }
+                )
+    return pd.DataFrame(rows)
 
-    df = df.copy()
-    df["mode"] = modes
-    df["regime"] = regimes
-    return df
+
+def default_config_rows(df_stats: pd.DataFrame) -> pd.DataFrame:
+    """Rows for the default LLM and embedding, so plots do not overlay model variants."""
+    return df_stats[(df_stats["llm"] == "llama3") & (df_stats["embedding"] == "minilm")].copy()
 
 
 # ---------------------------------------------------------------------
@@ -425,7 +478,7 @@ def make_overall_plots(df_stats: pd.DataFrame):
     """
     Overall plots by condition (no facets).
     """
-    df_stats = split_condition(df_stats)
+    df_stats = default_config_rows(df_stats)
 
     # SFI
     fig_sfi = px.bar(
@@ -478,23 +531,13 @@ def make_per_regime_plots(df_stats: pd.DataFrame):
     """
     Faceted bar plots where each regime is a panel and bars are modes.
     """
-    df_stats = split_condition(df_stats)
+    df_stats = default_config_rows(df_stats)
     df_stats["regime"] = pd.Categorical(
-        df_stats["regime"],
-        categories=[
-            "baseline_tau_old",
-            "temporal_drift_tau_new",
-            "institution_swap_instB",
-        ],
-        ordered=True,
+        df_stats["regime"], categories=list(REGIME_COLLECTIONS), ordered=True
     )
-    df_stats["mode"] = pd.Categorical(
-        df_stats["mode"],
-        categories=["single", "linear", "graph"],
-        ordered=True,
-    )
+    df_stats["mode"] = pd.Categorical(df_stats["mode"], categories=list(MODES), ordered=True)
 
-    mode_order = {"mode": ["single", "linear", "graph"]}
+    mode_order = {"mode": list(MODES)}
 
     # SFI per regime
     fig_sfi_reg = px.bar(
@@ -549,22 +592,31 @@ def make_per_regime_plots(df_stats: pd.DataFrame):
 
 
 def main():
-    stats: List[Dict[str, Any]] = []
+    result_paths: List[Path] = []
+    for path in sorted(RESULTS_DIR.glob(f"{RESULT_PREFIX}*.csv")):
+        try:
+            parse_result_stem(path.stem)
+        except UnknownResultNameError as exc:
+            print(f"Skipping {path.name}: {exc}")
+            continue
+        result_paths.append(path)
 
-    for path in sorted(RESULTS_DIR.glob("results_*.csv")):
-        s = summarize_condition(path)
-        stats.append(s)
-
-    if not stats:
-        print(f"No result files found in {RESULTS_DIR}")
+    if not result_paths:
+        print(f"No recognised result files found in {RESULTS_DIR}")
         return
 
-    df_stats = pd.DataFrame(stats)
+    df_stats = pd.DataFrame([summarize_condition(path) for path in result_paths])
     print(df_stats.to_string(index=False))
+    paired = compute_paired_comparisons(result_paths)
 
+    # Both reports are built before either is written, so a failure cannot leave
+    # a fresh summary next to a comparison table from an earlier run.
     out_path = RESULTS_DIR / "metrics_summary.csv"
+    paired_path = RESULTS_DIR / "paired_comparisons.csv"
     df_stats.to_csv(out_path, index=False)
+    paired.to_csv(paired_path, index=False)
     print(f"Saved {out_path}")
+    print(f"Saved {paired_path}")
 
     make_overall_plots(df_stats)
     make_per_regime_plots(df_stats)

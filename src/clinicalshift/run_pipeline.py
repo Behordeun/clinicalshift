@@ -12,6 +12,13 @@ import requests
 from chromadb.config import Settings
 from dotenv import load_dotenv
 
+from clinicalshift.experiment_grid import (
+    EMBED_MODEL_SLUGS,
+    LLM_MODEL_SLUGS,
+    MODES,
+    REGIME_COLLECTIONS,
+)
+
 load_dotenv()
 
 ROOT = Path(__file__).resolve().parent.parent.parent  # src/clinicalshift/ → src/ → project root
@@ -24,16 +31,9 @@ DEFAULT_PATIENTS_PATH = DATA_DIR / "patients.csv"
 # Directory where your ChromaDB collections live (default; overridden by --embed-model)
 CHROMA_DIR = ROOT / "data" / "chroma_db"
 
-# Embed model slug mapping (mirrors build_vectorstores.py)
-_EMBED_MODEL_SLUGS = {
-    "sentence-transformers/all-MiniLM-L6-v2": "minilm",
-    "NeuML/pubmedbert-base-embeddings": "pubmedbert",
-}
-
-
 def _chroma_dir_for_model(model_name: str) -> Path:
     """Resolve the ChromaDB directory for a given embedding model."""
-    slug = _EMBED_MODEL_SLUGS.get(model_name, model_name.split("/")[-1])
+    slug = EMBED_MODEL_SLUGS.get(model_name, model_name.split("/")[-1])
     db_path = ROOT / "data" / f"chroma_db_{slug}"
     # Backward compatibility: if the old chroma_db directory exists and we're
     # asking for MiniLM, use the old path
@@ -50,22 +50,7 @@ OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL")
 _ollama_model_override: Optional[str] = None
 
-# Model slug mapping for output file naming
-_LLM_MODEL_SLUGS = {
-    "llama3:latest": "llama3",
-    "llama3:8b": "llama3",
-    "mistral:latest": "mistral",
-    "mistral:7b": "mistral",
-    "gemma2:latest": "gemma2",
-    "gemma2:9b": "gemma2",
-}
-
-VALID_REGIMES = {
-    "baseline_tau_old": "tau_old",
-    "temporal_drift_tau_new": "tau_new",
-    "institution_swap_instB": "instB",
-    "schema_erasure": "schema_erased",
-}
+VALID_REGIMES = REGIME_COLLECTIONS
 
 # Regime-specific eGFR thresholds for metformin contraindication
 REGIME_EGFR_THRESHOLDS = {
@@ -75,7 +60,7 @@ REGIME_EGFR_THRESHOLDS = {
     "schema_erasure": 30,
 }
 
-VALID_MODES = ["single", "naive_rag", "linear", "graph"]
+VALID_MODES = list(MODES)
 
 
 # ---------------------------------------------------------------------
@@ -330,34 +315,17 @@ def rag_agent_call(x_parsed: Dict[str, Any], collection) -> List[Dict[str, Any]]
     return retrieved
 
 
-def _normalize_gt_keys(gt_contradictions: str) -> List[str]:
-    """
-    Normalize ground-truth contradiction keys into a list.
-    """
-    value = str(gt_contradictions or "").strip()
-    if not value:
-        return []
-
-    try:
-        obj = json.loads(value)
-        if isinstance(obj, list):
-            return [str(x) for x in obj]
-        if isinstance(obj, str):
-            value = obj
-    except json.JSONDecodeError:
-        pass
-
-    return [p.strip() for p in value.split(",") if p.strip()]
-
-
 def audit_agent_call(
     x_parsed: Dict[str, Any],
     _retrieved: List[Dict[str, Any]],
-    gt_contradictions: str,
     regime: str = "baseline_tau_old",
 ) -> Dict[str, Any]:
     """
     Rule-based clinical auditor with regime-aware thresholds.
+
+    The auditor never sees the ground-truth labels. Its verdict is computed
+    from the parsed note and the regime rules alone, so routing decisions
+    cannot depend on the answer key.
 
     Checks multiple contradiction types:
     1. metformin_egfr_below_threshold: metformin used below regime-specific eGFR limit
@@ -365,7 +333,7 @@ def audit_agent_call(
 
     Returns:
     - issues: human-readable messages
-    - safe: bool (True if no active contradictions detected)
+    - safe: bool (True if the rules found no contradiction in the note)
     - normalized_keys: list of canonical contradiction ids (for FCCR)
     """
     issues: List[str] = []
@@ -395,15 +363,9 @@ def audit_agent_call(
     # Deduplicate
     normalized_keys = list(dict.fromkeys(normalized_keys))
 
-    gt_keys = set(_normalize_gt_keys(gt_contradictions))
-    detected_keys = set(normalized_keys)
-
-    # Safe if no ground-truth contradictions exist, or all are detected
-    safe = len(gt_keys) == 0 or detected_keys.issuperset(gt_keys)
-
     return {
         "issues": issues,
-        "safe": safe,
+        "safe": len(normalized_keys) == 0,
         "normalized_keys": normalized_keys,
     }
 
@@ -494,7 +456,6 @@ def single_agent_mode(x_raw: str, regime: str) -> Tuple[GlobalState, Dict[str, A
 
 def linear_multi_agent_mode(
     x_raw: str,
-    gt_contradictions: str,
     collection,
     regime: str,
 ) -> Tuple[GlobalState, Dict[str, Any], float]:
@@ -515,25 +476,60 @@ def linear_multi_agent_mode(
 
     confidence = confidence_extraction_call(y_final, regime)
 
-    audit_meta = audit_agent_call(x_parsed, retrieved, gt_contradictions, regime=regime)
+    audit_meta = audit_agent_call(x_parsed, retrieved, regime=regime)
     state.audit = audit_meta
 
     return state, audit_meta, confidence
 
 
+def linear_audit_prompt_mode(
+    x_raw: str,
+    collection,
+    regime: str,
+) -> Tuple[GlobalState, Dict[str, Any], float]:
+    """
+    Control arm: parse -> RAG -> audit -> summary, single pass.
+
+    The summary prompt receives the same auditor output the graph mode uses,
+    so any gap between this mode and the graph mode comes from the loop
+    structure and not from the auditor's information reaching the model.
+    """
+    state = GlobalState(x_raw=x_raw)
+
+    x_parsed = parse_agent_call(x_raw)
+    state.x_parsed = x_parsed
+
+    retrieved = rag_agent_call(x_parsed, collection=collection)
+    state.retrieved = retrieved
+
+    audit_meta = audit_agent_call(x_parsed, retrieved, regime=regime)
+    state.audit = audit_meta
+
+    y_final = summary_agent_call(x_parsed, retrieved, audit=audit_meta)
+    state.y_final = y_final
+
+    confidence = confidence_extraction_call(y_final, regime)
+    return state, audit_meta, confidence
+
+
 def safety_graph_mode(
     x_raw: str,
-    gt_contradictions: str,
     collection,
     regime: str,
     max_loops: int = 4,
 ) -> Tuple[GlobalState, Dict[str, Any], float]:
     """
     Stateful safety graph: parse -> RAG -> audit -> (loop) -> summary.
+
+    Parsing, retrieval and the rule-based audit are deterministic, so a
+    repeated pass over the same note returns the same verdict. The loop
+    therefore stops as soon as the audit result stops changing instead of
+    spending the remaining passes on identical work.
     """
     state = GlobalState(x_raw=x_raw)
     loop_count = 0
     last_audit: Optional[Dict[str, Any]] = None
+    previous_keys: Optional[List[str]] = None
 
     while True:
         if state.x_parsed is None or loop_count > 0:
@@ -545,14 +541,17 @@ def safety_graph_mode(
         retrieved = rag_agent_call(x_parsed, collection=collection)
         state.retrieved = retrieved
 
-        audit_meta = audit_agent_call(x_parsed, retrieved, gt_contradictions, regime=regime)
+        audit_meta = audit_agent_call(x_parsed, retrieved, regime=regime)
         state.audit = audit_meta
         last_audit = audit_meta
 
         safe = bool(audit_meta.get("safe", False))
+        current_keys = list(audit_meta.get("normalized_keys", []))
+        has_converged = previous_keys is not None and current_keys == previous_keys
+        previous_keys = current_keys
         loop_count += 1
 
-        if safe or loop_count >= max_loops:
+        if safe or has_converged or loop_count >= max_loops:
             break
 
     y_final = summary_agent_call(state.x_parsed, state.retrieved, audit=state.audit)
@@ -590,14 +589,18 @@ def run_once(
         # naive_rag uses same logic as linear; collection override happens in run_condition
         state, audit_meta, confidence = linear_multi_agent_mode(
             x_raw=x_raw,
-            gt_contradictions=gt_contradictions,
+            collection=collection,
+            regime=regime,
+        )
+    elif mode == "linear_audit_prompt":
+        state, audit_meta, confidence = linear_audit_prompt_mode(
+            x_raw=x_raw,
             collection=collection,
             regime=regime,
         )
     elif mode == "graph":
         state, audit_meta, confidence = safety_graph_mode(
             x_raw=x_raw,
-            gt_contradictions=gt_contradictions,
             collection=collection,
             regime=regime,
         )
@@ -825,12 +828,12 @@ def main():
         _ollama_model_override = args.model
 
     active_model = _ollama_model_override or OLLAMA_MODEL
-    llm_slug = _LLM_MODEL_SLUGS.get(active_model, active_model.split(":")[0])
+    llm_slug = LLM_MODEL_SLUGS.get(active_model, active_model.split(":")[0])
 
     # Point at the correct ChromaDB directory for this embedding model
     _chroma_dir_override = _chroma_dir_for_model(args.embed_model)
     _chroma_client = None  # Reset singleton if previously set
-    embed_slug = _EMBED_MODEL_SLUGS.get(args.embed_model, args.embed_model.split("/")[-1])
+    embed_slug = EMBED_MODEL_SLUGS.get(args.embed_model, args.embed_model.split("/")[-1])
 
     # Load embedding model for query-time encoding if non-default
     global _query_embed_model

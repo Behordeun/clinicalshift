@@ -1,0 +1,75 @@
+import pytest
+
+from clinicalshift.result_naming import UnknownResultNameError, parse_result_stem
+
+
+def test_default_config_file_maps_to_llama3_and_minilm():
+    cell = parse_result_stem("results_graph_baseline_tau_old")
+
+    assert (cell.mode, cell.regime, cell.llm, cell.embedding) == (
+        "graph",
+        "baseline_tau_old",
+        "llama3",
+        "minilm",
+    )
+    assert cell.is_default_config
+
+
+def test_llm_suffix_is_read_as_llm_variant():
+    cell = parse_result_stem("results_linear_institution_swap_instB_mistral")
+
+    assert cell.llm == "mistral"
+    assert cell.embedding == "minilm"
+    assert not cell.is_default_config
+
+
+def test_embedding_suffix_is_read_as_embedding_variant():
+    cell = parse_result_stem("results_graph_baseline_tau_old_pubmedbert")
+
+    assert cell.embedding == "pubmedbert"
+    assert cell.llm == "llama3"
+
+
+def test_naive_rag_mode_is_not_split_at_first_underscore():
+    cell = parse_result_stem("results_naive_rag_temporal_drift_tau_new")
+
+    assert cell.mode == "naive_rag"
+    assert cell.regime == "temporal_drift_tau_new"
+
+
+def test_longest_mode_prefix_wins_for_linear_audit_prompt():
+    cell = parse_result_stem("results_linear_audit_prompt_schema_erasure")
+
+    assert cell.mode == "linear_audit_prompt"
+    assert cell.regime == "schema_erasure"
+
+
+def test_variants_of_the_same_cell_get_distinct_labels():
+    labels = {
+        parse_result_stem(stem).label
+        for stem in (
+            "results_graph_baseline_tau_old",
+            "results_graph_baseline_tau_old_mistral",
+            "results_graph_baseline_tau_old_pubmedbert",
+        )
+    }
+
+    assert len(labels) == 3, "model and embedding variants must not share a condition label"
+
+
+def test_unknown_suffix_is_rejected():
+    with pytest.raises(UnknownResultNameError):
+        parse_result_stem("results_graph_baseline_tau_old_gpt9")
+
+
+def test_unknown_mode_is_rejected():
+    with pytest.raises(UnknownResultNameError):
+        parse_result_stem("results_oracle_baseline_tau_old")
+
+
+def test_embedding_and_llm_slugs_never_overlap():
+    from clinicalshift.experiment_grid import EMBED_MODEL_SLUGS, LLM_MODEL_SLUGS
+
+    shared = set(EMBED_MODEL_SLUGS.values()) & set(LLM_MODEL_SLUGS.values())
+
+    assert not shared, f"slugs used for both an embedding and an LLM: {sorted(shared)}"
