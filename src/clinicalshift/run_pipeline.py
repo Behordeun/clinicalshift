@@ -59,6 +59,7 @@ REGIME_EGFR_THRESHOLDS = {
     "baseline_tau_old": 30,
     "temporal_drift_tau_new": 45,
     "institution_swap_instB": 30,
+    "institution_swap_tau_new": 45,
     "schema_erasure": 30,
 }
 

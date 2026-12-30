@@ -516,6 +516,15 @@ def main():
     inst_b = generate_collection(
         BASELINE_GUIDELINES, vocab_map=VOCAB_MAP, epoch="2025", institution="B"
     )
+    # instB_new: the 2026 temporal updates written in institution B vocabulary, so the
+    # eGFR cut-off changes and the terms that name it change in the same collection
+    inst_b_new = generate_collection(
+        BASELINE_GUIDELINES,
+        temporal_shifts=TEMPORAL_SHIFTS,
+        vocab_map=VOCAB_MAP,
+        epoch="2026",
+        institution="B",
+    )
     # schema_erased: tau_old content with metadata stripped
     schema_erased = generate_collection(
         BASELINE_GUIDELINES,
@@ -528,6 +537,7 @@ def main():
     (out / "guidelines_tau_new.json").write_text(json.dumps(tau_new, indent=2))
     (out / "guidelines_instA.json").write_text(json.dumps(inst_a, indent=2))
     (out / "guidelines_instB.json").write_text(json.dumps(inst_b, indent=2))
+    (out / "guidelines_instB_new.json").write_text(json.dumps(inst_b_new, indent=2))
     (out / "guidelines_schema_erased.json").write_text(json.dumps(schema_erased, indent=2))
 
     # Report
@@ -540,6 +550,7 @@ def main():
     )
     print(f"  instA:          {len(inst_a)} docs (= tau_old)")
     print(f"  instB:          {len(inst_b)} docs (vocabulary transformed)")
+    print(f"  instB_new:      {len(inst_b_new)} docs (2026 updates in institution B vocabulary)")
     print(f"  schema_erased:  {len(schema_erased)} docs (metadata stripped)")
 
 

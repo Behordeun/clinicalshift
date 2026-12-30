@@ -22,7 +22,7 @@ graph TD
     E -->|ChromaDB + GPU embedding| F[data/chroma_db/]
     B --> G[run-pipeline]
     F --> G
-    G -->|5 modes × 4 regimes| H[results/results_*.csv]
+    G -->|5 modes × 5 regimes| H[results/results_*.csv]
     H --> I[compute-metrics]
     I --> J[results/metrics_summary.csv]
     H --> K[generate-figures]
@@ -31,7 +31,7 @@ graph TD
 
 ---
 
-## Experiment Matrix (5 modes × 4 regimes)
+## Experiment Matrix (5 modes × 5 regimes)
 
 | Mode | Description | RAG | Audit | Safety Loop |
 | ------ | ------------- | ----- | ------- | ------------- |
@@ -46,6 +46,7 @@ graph TD
 | `baseline_tau_old` | Unperturbed 2025 guidelines |
 | `temporal_drift_tau_new` | eGFR threshold raised 30→45, 30% docs modified |
 | `institution_swap_instB` | Vocabulary transformation (11 term pairs) |
+| `institution_swap_tau_new` | Both shifts at once: the 2026 updates (cut-off 30→45) written in institution B vocabulary |
 | `schema_erasure` | Metadata stripped, pure text retrieval |
 
 ---

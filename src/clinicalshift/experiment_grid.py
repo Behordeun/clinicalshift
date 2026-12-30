@@ -15,6 +15,7 @@ REGIME_COLLECTIONS: Dict[str, str] = {
     "baseline_tau_old": "tau_old",
     "temporal_drift_tau_new": "tau_new",
     "institution_swap_instB": "instB",
+    "institution_swap_tau_new": "instB_new",
     "schema_erasure": "schema_erased",
 }
 
