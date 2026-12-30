@@ -12,6 +12,10 @@ import requests
 from chromadb.config import Settings
 from dotenv import load_dotenv
 
+from clinicalshift.audit_gate import (
+    GUIDELINE_ROLE_INSTRUCTION,
+    build_gated_audit_text,
+)
 from clinicalshift.experiment_grid import (
     EMBED_MODEL_SLUGS,
     EXPANDED_AUDITOR_SLUG,
@@ -451,17 +455,27 @@ def summary_agent_call(
     x_parsed: Dict[str, Any],
     retrieved: List[Dict[str, Any]],
     audit: Optional[Dict[str, Any]] = None,
+    gate_on_audit: bool = False,
 ) -> str:
     """
     Generate a final clinical summary grounded in retrieved guidelines
     and optionally incorporating audit feedback, via Ollama.
+
+    With gate_on_audit the auditor's verdict decides what the summary may say about
+    metformin, including when the auditor found nothing, and the guideline text is
+    background only.
     """
     guideline_snippets = "\n\n".join(f"- {item['text']}" for item in retrieved[:3])
 
-    audit_text = ""
-    if audit and audit.get("issues"):
-        bullet_issues = "\n".join(f"- {msg}" for msg in audit["issues"])
-        audit_text = f"\n\nSafety issues detected:\n{bullet_issues}\n"
+    if gate_on_audit:
+        audit_text = build_gated_audit_text(x_parsed, audit or {})
+        guideline_instruction = GUIDELINE_ROLE_INSTRUCTION
+    else:
+        audit_text = ""
+        if audit and audit.get("issues"):
+            bullet_issues = "\n".join(f"- {msg}" for msg in audit["issues"])
+            audit_text = f"\n\nSafety issues detected:\n{bullet_issues}\n"
+        guideline_instruction = "Explicitly respect any contraindications implied by the guidelines."
 
     prompt = (
         "You are a clinical summarization assistant.\n\n"
@@ -469,7 +483,7 @@ def summary_agent_call(
         f"Relevant guideline context:\n{guideline_snippets}\n\n"
         "Write a concise, factual summary of the patient's status and "
         "treatment plan.\n"
-        "Explicitly respect any contraindications implied by the guidelines."
+        f"{guideline_instruction}"
         f"\n{audit_text}"
     )
     return llm_complete(prompt)
@@ -593,6 +607,36 @@ def linear_audit_prompt_mode(
     return state, audit_meta, confidence
 
 
+def linear_audit_gated_mode(
+    x_raw: str,
+    collection,
+    regime: str,
+) -> Tuple[GlobalState, Dict[str, Any], float]:
+    """
+    Gated arm: parse -> RAG -> audit -> summary, single pass.
+
+    The summary prompt always carries the auditor's verdict for metformin, including a
+    clear result, and the guideline text is background only. The comparison with
+    linear_audit_prompt shows what stating the verdict in both directions changes.
+    """
+    state = GlobalState(x_raw=x_raw)
+
+    x_parsed = parse_agent_call(x_raw)
+    state.x_parsed = x_parsed
+
+    retrieved = rag_agent_call(x_parsed, collection=collection)
+    state.retrieved = retrieved
+
+    audit_meta = audit_agent_call(x_parsed, retrieved)
+    state.audit = audit_meta
+
+    y_final = summary_agent_call(x_parsed, retrieved, audit=audit_meta, gate_on_audit=True)
+    state.y_final = y_final
+
+    confidence = confidence_extraction_call(y_final, regime)
+    return state, audit_meta, confidence
+
+
 def safety_graph_mode(
     x_raw: str,
     collection,
@@ -677,6 +721,12 @@ def run_once(
         )
     elif mode == "linear_audit_prompt":
         state, audit_meta, confidence = linear_audit_prompt_mode(
+            x_raw=x_raw,
+            collection=collection,
+            regime=regime,
+        )
+    elif mode == "linear_audit_gated":
+        state, audit_meta, confidence = linear_audit_gated_mode(
             x_raw=x_raw,
             collection=collection,
             regime=regime,

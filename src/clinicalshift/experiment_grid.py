@@ -7,6 +7,7 @@ MODES: Tuple[str, ...] = (
     "naive_rag",
     "linear",
     "linear_audit_prompt",
+    "linear_audit_gated",
     "graph",
 )
 

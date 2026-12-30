@@ -62,6 +62,7 @@ RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 PAIRED_COMPARISONS = (
     ("graph", "linear"),
     ("graph", "linear_audit_prompt"),
+    ("linear_audit_gated", "linear_audit_prompt"),
     ("linear_audit_prompt", "linear"),
     ("linear", "naive_rag"),
 )
