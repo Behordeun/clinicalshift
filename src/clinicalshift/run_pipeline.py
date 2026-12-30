@@ -627,7 +627,9 @@ def linear_audit_gated_mode(
     retrieved = rag_agent_call(x_parsed, collection=collection)
     state.retrieved = retrieved
 
-    audit_meta = audit_agent_call(x_parsed, retrieved)
+    audit_meta = audit_agent_call(
+        x_parsed, rag_audit_call(x_parsed, collection, retrieved)
+    )
     state.audit = audit_meta
 
     y_final = summary_agent_call(x_parsed, retrieved, audit=audit_meta, gate_on_audit=True)
