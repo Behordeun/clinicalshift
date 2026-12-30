@@ -91,3 +91,12 @@ def test_expanded_retrieval_token_is_read_and_kept_out_of_default_config():
     assert plain.retrieval == "plain" and expanded.retrieval == "expanded"
     assert plain.label != expanded.label
     assert not expanded.is_default_config
+
+
+def test_auditor_only_expansion_token_is_distinct_from_full_expansion():
+    full = parse_result_stem("results_graph_institution_swap_instB_mistral_qx")
+    auditor_only = parse_result_stem("results_graph_institution_swap_instB_mistral_qxa")
+
+    assert full.retrieval == "expanded" and auditor_only.retrieval == "expanded_auditor"
+    assert full.label != auditor_only.label
+    assert not auditor_only.is_default_config

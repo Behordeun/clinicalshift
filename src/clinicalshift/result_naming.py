@@ -6,6 +6,7 @@ from clinicalshift.experiment_grid import (
     DEFAULT_EMBED_SLUG,
     DEFAULT_LLM_SLUG,
     EMBED_MODEL_SLUGS,
+    EXPANDED_AUDITOR_SLUG,
     EXPANDED_RETRIEVAL_SLUG,
     LLM_MODEL_SLUGS,
     MODES,
@@ -49,6 +50,8 @@ class ResultCell:
             parts.append(STRATIFIED_SLUG)
         if self.retrieval == "expanded":
             parts.append(EXPANDED_RETRIEVAL_SLUG)
+        if self.retrieval == "expanded_auditor":
+            parts.append(EXPANDED_AUDITOR_SLUG)
         return "_".join(parts)
 
 
@@ -90,6 +93,8 @@ def parse_result_stem(stem: str) -> ResultCell:
             sampling = "stratified"
         elif token == EXPANDED_RETRIEVAL_SLUG:
             retrieval = "expanded"
+        elif token == EXPANDED_AUDITOR_SLUG:
+            retrieval = "expanded_auditor"
         else:
             raise UnknownResultNameError(
                 f"Unrecognised suffix '{token}' in '{stem}'. "

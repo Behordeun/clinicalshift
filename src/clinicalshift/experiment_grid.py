@@ -39,4 +39,7 @@ DEFAULT_EMBED_SLUG = "minilm"
 STRATIFIED_SLUG = "strat"
 # Result-file token for runs whose retrieval used the synonym lexicon.
 EXPANDED_RETRIEVAL_SLUG = "qx"
+
+# Result-file token for runs where only the auditor used expanded retrieval.
+EXPANDED_AUDITOR_SLUG = "qxa"
 DEFAULT_LLM_SLUG = "llama3"

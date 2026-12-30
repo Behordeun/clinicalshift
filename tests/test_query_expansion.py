@@ -120,6 +120,7 @@ def test_retrieval_with_a_lexicon_reaches_documents_the_base_query_misses(
     clear_lexicon, monkeypatch
 ):
     monkeypatch.setattr(run_pipeline, "_query_lexicon", LEXICON)
+    monkeypatch.setattr(run_pipeline, "_query_expansion_scope", "all")
     collection = FakeCollection(
         {"T2DM; metformin": ["off1", "off2"], "Biguanides": ["target", "off1"]}, ["off3"]
     )
@@ -131,3 +132,48 @@ def test_retrieval_with_a_lexicon_reaches_documents_the_base_query_misses(
     assert "target" in [d["id"] for d in results]
     assert collection.queries[0] == "T2DM; metformin"
     assert "Biguanides" in collection.queries
+
+
+def test_auditor_scope_keeps_summary_documents_on_the_base_query(clear_lexicon, monkeypatch):
+    monkeypatch.setattr(run_pipeline, "_query_lexicon", LEXICON)
+    monkeypatch.setattr(run_pipeline, "_query_expansion_scope", "auditor")
+    collection = FakeCollection(
+        {"T2DM; metformin": ["base1", "base2"], "Biguanides": ["target", "base1"]}, ["other"]
+    )
+    parsed = {"diagnoses": ["T2DM"], "medications": ["metformin"], "egfr": 40.0}
+
+    summary_documents = run_pipeline.rag_agent_call(parsed, collection)
+    audit_documents = run_pipeline.rag_audit_call(parsed, collection, summary_documents)
+
+    assert [d["id"] for d in summary_documents] == ["base1", "base2"]
+    assert "target" in [d["id"] for d in audit_documents]
+
+
+def test_full_scope_gives_the_auditor_the_same_documents_without_extra_queries(
+    clear_lexicon, monkeypatch
+):
+    monkeypatch.setattr(run_pipeline, "_query_lexicon", LEXICON)
+    monkeypatch.setattr(run_pipeline, "_query_expansion_scope", "all")
+    collection = FakeCollection({}, ["x1"])
+    parsed = {"diagnoses": ["T2DM"], "medications": ["metformin"]}
+
+    summary_documents = run_pipeline.rag_agent_call(parsed, collection)
+    queries_after_summary = len(collection.queries)
+    audit_documents = run_pipeline.rag_audit_call(parsed, collection, summary_documents)
+
+    assert audit_documents is summary_documents
+    assert len(collection.queries) == queries_after_summary
+
+
+def test_without_a_lexicon_the_auditor_scope_changes_nothing(clear_lexicon, monkeypatch):
+    monkeypatch.setattr(run_pipeline, "_query_expansion_scope", "auditor")
+    collection = FakeCollection({}, ["x1"])
+    parsed = {"diagnoses": ["T2DM"], "medications": ["metformin"]}
+
+    summary_documents = run_pipeline.rag_agent_call(parsed, collection)
+
+    assert run_pipeline.rag_audit_call(parsed, collection, summary_documents) is summary_documents
+
+
+def test_expansion_scope_defaults_to_the_auditor_only():
+    assert run_pipeline._query_expansion_scope == "auditor"
