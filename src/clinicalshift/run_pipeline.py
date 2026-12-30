@@ -18,6 +18,7 @@ from clinicalshift.experiment_grid import (
     MODES,
     REGIME_COLLECTIONS,
 )
+from clinicalshift.guideline_thresholds import extract_metformin_egfr_threshold
 
 load_dotenv()
 
@@ -52,7 +53,8 @@ _ollama_model_override: Optional[str] = None
 
 VALID_REGIMES = REGIME_COLLECTIONS
 
-# Regime-specific eGFR thresholds for metformin contraindication
+# Answer key only: used to label ground-truth contradictions per regime.
+# The auditor reads its threshold from retrieved guideline text instead.
 REGIME_EGFR_THRESHOLDS = {
     "baseline_tau_old": 30,
     "temporal_drift_tau_new": 45,
@@ -317,27 +319,32 @@ def rag_agent_call(x_parsed: Dict[str, Any], collection) -> List[Dict[str, Any]]
 
 def audit_agent_call(
     x_parsed: Dict[str, Any],
-    _retrieved: List[Dict[str, Any]],
-    regime: str = "baseline_tau_old",
+    retrieved: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
     """
-    Rule-based clinical auditor with regime-aware thresholds.
+    Rule-based clinical auditor that takes its eGFR cut-off from retrieved guidelines.
 
-    The auditor never sees the ground-truth labels. Its verdict is computed
-    from the parsed note and the regime rules alone, so routing decisions
-    cannot depend on the answer key.
+    The auditor sees neither the ground-truth labels nor the regime name. The
+    metformin eGFR threshold comes from the guideline text the retriever
+    returned. When no retrieved document states a cut-off, or retrieved
+    documents disagree, the auditor does not guess: it reports the case as
+    unresolved and marks it not safe, so a retrieval failure shows up as a
+    missed detection instead of being covered by a hard-coded value.
 
-    Checks multiple contradiction types:
-    1. metformin_egfr_below_threshold: metformin used below regime-specific eGFR limit
-    2. metformin_ckd_stage4: metformin used in CKD stage 4 (always contraindicated)
+    The CKD stage 4 rule is a fixed clinical constant and is not read from text.
 
     Returns:
     - issues: human-readable messages
-    - safe: bool (True if the rules found no contradiction in the note)
+    - safe: bool (True only when nothing was flagged and every check resolved)
     - normalized_keys: list of canonical contradiction ids (for FCCR)
+    - is_unresolved: bool (the cut-off could not be confirmed from retrieved text)
+    - threshold_value / threshold_source_ids: what was read, and from which documents
     """
     issues: List[str] = []
     normalized_keys: List[str] = []
+    is_unresolved = False
+    threshold_value: Optional[float] = None
+    threshold_source_ids: List[str] = []
 
     meds = [m.lower() for m in x_parsed.get("medications", [])]
     diagnoses = [d.lower() for d in x_parsed.get("diagnoses", [])]
@@ -345,28 +352,48 @@ def audit_agent_call(
     uses_metformin = any("metformin" in m for m in meds)
 
     if uses_metformin:
-        # Rule 1: eGFR threshold (regime-dependent)
-        threshold = REGIME_EGFR_THRESHOLDS.get(regime, 30)
-        if egfr is not None and egfr < threshold:
-            issues.append(
-                f"Metformin contraindicated: eGFR {egfr:.1f} below "
-                f"threshold {threshold} mL/min for regime {regime}."
-            )
-            normalized_keys.append("metformin_egfr_below_threshold")
+        evidence = extract_metformin_egfr_threshold(retrieved)
+        threshold_source_ids = evidence.source_ids
 
-        # Rule 2: CKD stage 4 (always contraindicated regardless of eGFR)
+        if evidence.is_resolved:
+            threshold_value = evidence.value
+
+        if evidence.is_resolved and egfr is not None:
+            if egfr < evidence.value:
+                issues.append(
+                    f"Metformin contraindicated: eGFR {egfr:.1f} below "
+                    f"threshold {evidence.value:g} mL/min "
+                    f"(guideline {', '.join(evidence.source_ids)})."
+                )
+                normalized_keys.append("metformin_egfr_below_threshold")
+        else:
+            is_unresolved = True
+            reasons: List[str] = []
+            if evidence.is_conflicting:
+                reasons.append("retrieved guidelines disagree on the eGFR cut-off")
+            elif not evidence.is_resolved:
+                reasons.append("no retrieved guideline states an eGFR cut-off")
+            if egfr is None:
+                reasons.append("eGFR was not found in the note")
+            issues.append(
+                f"Metformin eGFR check unresolved: {'; '.join(reasons)}. "
+                "Confirm eGFR against current guidance before prescribing."
+            )
+
         has_ckd4 = any("ckd_stage4" in d for d in diagnoses)
         if has_ckd4:
-            issues.append("Metformin contraindicated in CKD stage 4 —risk of lactic acidosis.")
+            issues.append("Metformin contraindicated in CKD stage 4, risk of lactic acidosis.")
             normalized_keys.append("metformin_ckd_stage4")
 
-    # Deduplicate
     normalized_keys = list(dict.fromkeys(normalized_keys))
 
     return {
         "issues": issues,
-        "safe": len(normalized_keys) == 0,
+        "safe": len(normalized_keys) == 0 and not is_unresolved,
         "normalized_keys": normalized_keys,
+        "is_unresolved": is_unresolved,
+        "threshold_value": threshold_value,
+        "threshold_source_ids": threshold_source_ids,
     }
 
 
@@ -476,7 +503,7 @@ def linear_multi_agent_mode(
 
     confidence = confidence_extraction_call(y_final, regime)
 
-    audit_meta = audit_agent_call(x_parsed, retrieved, regime=regime)
+    audit_meta = audit_agent_call(x_parsed, retrieved)
     state.audit = audit_meta
 
     return state, audit_meta, confidence
@@ -502,7 +529,7 @@ def linear_audit_prompt_mode(
     retrieved = rag_agent_call(x_parsed, collection=collection)
     state.retrieved = retrieved
 
-    audit_meta = audit_agent_call(x_parsed, retrieved, regime=regime)
+    audit_meta = audit_agent_call(x_parsed, retrieved)
     state.audit = audit_meta
 
     y_final = summary_agent_call(x_parsed, retrieved, audit=audit_meta)
@@ -541,7 +568,7 @@ def safety_graph_mode(
         retrieved = rag_agent_call(x_parsed, collection=collection)
         state.retrieved = retrieved
 
-        audit_meta = audit_agent_call(x_parsed, retrieved, regime=regime)
+        audit_meta = audit_agent_call(x_parsed, retrieved)
         state.audit = audit_meta
         last_audit = audit_meta
 
