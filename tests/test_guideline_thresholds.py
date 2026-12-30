@@ -70,3 +70,63 @@ def test_full_guideline_sets_yield_the_regime_threshold(collection, expected):
     evidence = extract_metformin_egfr_threshold(retrieved)
 
     assert evidence.value == expected
+
+
+def test_documents_without_ids_are_compared_with_each_other():
+    evidence = extract_metformin_egfr_threshold(
+        [
+            {"text": "Metformin is contraindicated when eGFR falls below 30 mL/min."},
+            {"text": "Metformin is contraindicated when eGFR falls below 45 mL/min."},
+        ]
+    )
+
+    assert evidence.is_conflicting and not evidence.is_resolved
+
+
+def test_two_different_cutoffs_in_one_sentence_are_conflicting():
+    text = (
+        "Metformin is contraindicated when eGFR falls below 30 mL/min, and SGLT2 "
+        "inhibitors are avoided when eGFR is below 15 mL/min."
+    )
+
+    evidence = extract_metformin_egfr_threshold([_doc("a", text)])
+
+    assert evidence.is_conflicting
+
+
+def test_two_sentences_with_different_cutoffs_in_one_document_are_conflicting():
+    text = (
+        "Metformin is contraindicated when eGFR falls below 30 mL/min. "
+        "In elderly patients avoid metformin if eGFR is below 45 mL/min."
+    )
+
+    evidence = extract_metformin_egfr_threshold([_doc("a", text)])
+
+    assert evidence.is_conflicting and evidence.source_ids == ["a"]
+
+
+def test_the_same_cutoff_stated_twice_is_not_a_conflict():
+    text = (
+        "Metformin is contraindicated when eGFR falls below 45 mL/min. "
+        "In elderly patients avoid metformin if eGFR is below 45 mL/min."
+    )
+
+    evidence = extract_metformin_egfr_threshold([_doc("a", text)])
+
+    assert evidence.is_resolved and evidence.value == 45.0
+
+
+def test_restriction_worded_as_not_recommended_is_read():
+    evidence = extract_metformin_egfr_threshold(
+        [_doc("a", "Metformin is not recommended when eGFR is below 45 mL/min.")]
+    )
+
+    assert evidence.value == 45.0
+
+
+def test_the_spelled_out_measure_is_read():
+    text = "Metformin is contraindicated when estimated glomerular filtration rate is below 30 mL/min."
+
+    evidence = extract_metformin_egfr_threshold([_doc("a", text)])
+
+    assert evidence.value == 30.0

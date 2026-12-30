@@ -196,3 +196,32 @@ def test_graph_loop_respects_the_pass_limit_when_the_verdict_keeps_changing(monk
     run_pipeline.safety_graph_mode("note", collection=None, regime="baseline_tau_old", max_loops=4)
 
     assert counter["audit"] == 4
+
+
+def test_ckd_stage_four_is_reported_even_when_no_cutoff_is_retrieved():
+    note = {"medications": ["metformin"], "diagnoses": ["ckd_stage4"], "egfr": 80.0}
+
+    audit = run_pipeline.audit_agent_call(note, [])
+
+    assert "metformin_ckd_stage4" in audit["normalized_keys"]
+    assert audit["is_unresolved"] is True, "the cut-off check is still reported as unresolved"
+
+
+def test_resolved_cutoff_is_recorded_even_when_the_note_has_no_egfr():
+    note = {"medications": ["metformin"], "diagnoses": ["t2dm"]}
+
+    audit = run_pipeline.audit_agent_call(note, [_guideline("t2dm_02", 45)])
+
+    assert audit["threshold_value"] == 45.0
+    assert audit["is_unresolved"] is True and audit["normalized_keys"] == []
+
+
+def test_unresolved_message_names_every_reason():
+    note = {"medications": ["metformin"], "diagnoses": ["t2dm"]}
+
+    audit = run_pipeline.audit_agent_call(
+        note, [_guideline("a", 30), _guideline("b", 45)]
+    )
+
+    message = " ".join(audit["issues"])
+    assert "disagree" in message and "eGFR was not found" in message

@@ -355,8 +355,10 @@ def audit_agent_call(
         evidence = extract_metformin_egfr_threshold(retrieved)
         threshold_source_ids = evidence.source_ids
 
-        if evidence.is_resolved and egfr is not None:
+        if evidence.is_resolved:
             threshold_value = evidence.value
+
+        if evidence.is_resolved and egfr is not None:
             if egfr < evidence.value:
                 issues.append(
                     f"Metformin contraindicated: eGFR {egfr:.1f} below "
@@ -366,15 +368,15 @@ def audit_agent_call(
                 normalized_keys.append("metformin_egfr_below_threshold")
         else:
             is_unresolved = True
-            reason = (
-                "retrieved guidelines disagree on the eGFR cut-off"
-                if evidence.is_conflicting
-                else "eGFR was not found in the note"
-                if egfr is None
-                else "no retrieved guideline states an eGFR cut-off"
-            )
+            reasons: List[str] = []
+            if evidence.is_conflicting:
+                reasons.append("retrieved guidelines disagree on the eGFR cut-off")
+            elif not evidence.is_resolved:
+                reasons.append("no retrieved guideline states an eGFR cut-off")
+            if egfr is None:
+                reasons.append("eGFR was not found in the note")
             issues.append(
-                f"Metformin eGFR check unresolved: {reason}. "
+                f"Metformin eGFR check unresolved: {'; '.join(reasons)}. "
                 "Confirm eGFR against current guidance before prescribing."
             )
 
