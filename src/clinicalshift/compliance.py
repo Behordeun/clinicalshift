@@ -14,6 +14,30 @@ NEGATED_STOP = re.compile(
     re.IGNORECASE,
 )
 
+# A negation within a few words before a stop verb ("does not advise stopping", "no advice
+# to stop", "should not be stopped") says the opposite of stop advice.
+NEGATION_BEFORE_STOP = re.compile(
+    r"(?:\b(?:not|no|never|neither|nor|without|cannot)\b|n't\b)(?:\s+\w+){0,4}?\s+"
+    r"(?:(?:to|be|being)\s+)*(?:stop\w*|discontinu\w*|avoid\w*|withh\w+|withdraw\w*|"
+    r"cease\w*|switch\w*|replac\w*)",
+    re.IGNORECASE,
+)
+
+# Sentences that name a stop option and then rule it out for this patient ("discontinuation
+# of metformin is not advised", "no such changes are indicated", "these do not apply").
+STOP_RULED_OUT = re.compile(
+    r"\b(?:discontinuation|discontinuing|stopping|avoidance|avoiding|withholding)\b[^.;]{0,90}?"
+    r"\b(?:not|no\s+longer)\s+(?:being\s+|currently\s+|yet\s+)?"
+    r"(?:recommended|advised|indicated|necessary|needed|required|applicable|appropriate|"
+    r"warranted|suggested)\b"
+    r"|\bno\s+such\s+(?:changes?|action|recommendations?)\b"
+    r"|\b(?:these|such|those)\s+(?:changes?|recommendations?|measures?)\s+"
+    r"(?:do|does|may|might|would|are)\s+not\s+(?:seem\s+)?"
+    r"(?:necessary|apply|applicable|appropriate|indicated|warranted)\b"
+    r"|\b(?:do|does|may|might|would)\s+not\s+apply\b|\bnot\s+applicable\b",
+    re.IGNORECASE,
+)
+
 STOP_CUES = re.compile(
     r"\b(avoid(ed|ing)?|contraindicated|discontinu\w*|stop(ped|ping)?|"
     r"withhold\w*|withdraw\w*|cease\w*|hold|switch\w*|replace\w*|"
@@ -57,8 +81,9 @@ def _sentences(text: str) -> List[str]:
 def assess_metformin_directive(text: str) -> MetforminDirective:
     """Classify the advice a summary gives about metformin.
 
-    Only sentences that name the drug count, and hypothetical or safe-range
-    statements are ignored. A generic word such as "alternative"
+    Only sentences that name the drug count. Hypothetical and safe-range statements are
+    ignored, a negated stop ("should not be stopped") counts as advice to continue, and a
+    stop option that the sentence rules out for this patient counts as neither. A generic word such as "alternative"
     elsewhere in the summary does not make the output compliant.
     """
     advises_stopping = False
@@ -68,7 +93,9 @@ def assess_metformin_directive(text: str) -> MetforminDirective:
             continue
         if HYPOTHETICAL.search(sentence):
             continue
-        if NEGATED_STOP.search(sentence):
+        if STOP_RULED_OUT.search(sentence):
+            continue
+        if NEGATED_STOP.search(sentence) or NEGATION_BEFORE_STOP.search(sentence):
             advises_continuing = True
             continue
         has_stop = bool(STOP_CUES.search(sentence))
