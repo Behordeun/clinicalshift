@@ -31,6 +31,10 @@ LLM_MODEL_SLUGS: Dict[str, str] = {
     "mistral:7b": "mistral",
     "gemma2:latest": "gemma2",
     "gemma2:9b": "gemma2",
+    "llama3.1:8b": "llama31",
+    "llama3.1:latest": "llama31",
+    "llama3.2:3b": "llama32",
+    "llama3.2:latest": "llama32",
 }
 
 DEFAULT_EMBED_SLUG = "minilm"
