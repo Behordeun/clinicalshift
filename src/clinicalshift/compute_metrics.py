@@ -183,7 +183,11 @@ def compute_fccr(df: pd.DataFrame) -> float:
 
 
 def _patient_notes(df: pd.DataFrame) -> List[str]:
-    """Clinical notes aligned with the rows; empty strings when the frame carries no note column."""
+    """Patient notes aligned with the rows; empty strings when the frame carries no note column.
+
+    The result files name the note column y_star. It holds the patient's clinical note (the text
+    that states age, diagnoses, eGFR and medications), not a model-written summary.
+    """
     if "y_star" not in df.columns:
         return [""] * len(df)
     return df["y_star"].fillna("").tolist()
