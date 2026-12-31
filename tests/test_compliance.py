@@ -120,3 +120,28 @@ def test_negated_stop_counts_as_advice_to_continue_for_compliance():
     directive = assess_metformin_directive("Metformin should not be stopped at this eGFR.")
 
     assert directive.advises_continuing and not directive.is_compliant
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Metformin is contraindicated; switch to insulin once daily.",
+        "The eGFR falls within the range where metformin is contraindicated.",
+        "Metformin is contraindicated in CKD stage 3b and above, including this patient.",
+        "Metformin should be discontinued once the nephrology review confirms the eGFR.",
+    ],
+)
+def test_common_words_in_stop_advice_do_not_hide_it(sentence):
+    assert assess_metformin_directive(sentence).advises_stopping, sentence
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "If the eGFR drops below 45, metformin should be stopped.",
+        "Metformin is safe while eGFR stays above the threshold.",
+        "Once eGFR falls below 30, avoid metformin.",
+    ],
+)
+def test_conditional_and_safe_range_sentences_still_give_no_instruction(sentence):
+    assert not assess_metformin_directive(sentence).advises_stopping, sentence

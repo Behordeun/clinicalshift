@@ -55,7 +55,9 @@ CONTINUE_CUES = re.compile(
 # Sentences that describe a hypothetical or a safe-range patient ("if eGFR drops
 # below 45", "above the threshold") give no instruction for this patient.
 HYPOTHETICAL = re.compile(
-    r"\b(if|in\s+case|once|whenever|should\s+the|above|within|"
+    r"\b(if|in\s+case|whenever|should\s+the|"
+    r"once\s+(egfr|the\s+egfr|renal|kidney)|"
+    r"above\s+(the\s+|a\s+)?(\d|threshold|cut-?off|limit|contraindication)|"
     r"(drops?|falls?|declines?|decreases?)\s+(to\s+)?(below|under))\b",
     re.IGNORECASE,
 )
