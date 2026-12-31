@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from clinicalshift import generate_guidelines as gg
 from clinicalshift import run_pipeline
 from clinicalshift.experiment_grid import REGIME_COLLECTIONS
@@ -20,13 +22,15 @@ def _combined():
 
 
 def _document(collection, doc_id):
-    return next(doc for doc in collection if doc["id"] == doc_id)
+    match = next((doc for doc in collection if doc["id"] == doc_id), None)
+    assert match is not None, f"document {doc_id} missing from the generated collection"
+    return match
 
 
 def test_combined_collection_carries_the_new_cutoff_in_institution_b_vocabulary():
     text = _document(_combined(), "t2dm_02")["text"]
 
-    assert "45 mL/min" in text, "the 2026 cut-off must be present"
+    assert "45 mL/min/1.73m²" in text, "the 2026 cut-off must carry the institution B unit"
     assert "Biguanide class agent" in text and "estimated renal clearance rate" in text
 
 
@@ -65,6 +69,6 @@ def test_combined_regime_uses_the_2026_threshold_for_ground_truth():
 def test_generated_combined_file_matches_the_generator_when_present():
     path = DATA_DIR / "guidelines_instB_new.json"
     if not path.exists():
-        return
+        pytest.skip(f"{path} is not present, so there is no committed file to compare")
 
     assert json.loads(path.read_text()) == _combined()
