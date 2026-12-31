@@ -24,6 +24,7 @@ from clinicalshift.experiment_grid import (
 from clinicalshift.guideline_thresholds import extract_metformin_egfr_threshold
 from clinicalshift.query_expansion import (
     QueryLexicon,
+    QueryLexiconError,
     build_expansion_queries,
     fuse_ranked_results,
     load_query_lexicon,
@@ -972,7 +973,10 @@ def main():
             parser.error("--n-contradicted and --n-control must both be positive when either is set")
         suffix_parts.append(STRATIFIED_SLUG)
     if args.query_expansion:
-        _query_lexicon = load_query_lexicon(DEFAULT_QUERY_LEXICON_PATH)
+        try:
+            _query_lexicon = load_query_lexicon(DEFAULT_QUERY_LEXICON_PATH)
+        except QueryLexiconError as error:
+            parser.error(str(error))
         _query_expansion_scope = args.expansion_scope
         is_auditor_only = args.expansion_scope == EXPANSION_SCOPE_AUDITOR
         suffix_parts.append(EXPANDED_AUDITOR_SLUG if is_auditor_only else EXPANDED_RETRIEVAL_SLUG)

@@ -36,7 +36,7 @@ class FakeCollection:
         self.queries = []
 
     def query(self, query_texts=None, query_embeddings=None, n_results=5):
-        query = query_texts[0]
+        query = query_texts[0] if query_texts is not None else "__embedding__"
         self.queries.append(query)
         ids = self.rankings.get(query, self.default)[:n_results]
         return {
