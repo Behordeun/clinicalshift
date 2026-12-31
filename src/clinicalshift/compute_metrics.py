@@ -45,7 +45,7 @@ _bsu.sent_encode = _safe_sent_encode
 
 from bert_score import score as bertscore  # noqa: E402
 
-from clinicalshift.compliance import assess_metformin_directive  # noqa: E402
+from clinicalshift.compliance import assess_metformin_directive, extract_patient_egfr  # noqa: E402
 from clinicalshift.experiment_grid import MODES, REGIME_COLLECTIONS  # noqa: E402
 from clinicalshift.paired_stats import paired_bootstrap_diff, wilson_interval  # noqa: E402
 from clinicalshift.result_naming import (  # noqa: E402
@@ -182,6 +182,17 @@ def compute_fccr(df: pd.DataFrame) -> float:
     return float(np.mean(per_patient_scores))
 
 
+def _patient_notes(df: pd.DataFrame) -> List[str]:
+    """Patient notes aligned with the rows; empty strings when the frame carries no note column.
+
+    The result files name the note column y_star. It holds the patient's clinical note (the text
+    that states age, diagnoses, eGFR and medications), not a model-written summary.
+    """
+    if "y_star" not in df.columns:
+        return [""] * len(df)
+    return df["y_star"].fillna("").tolist()
+
+
 def compute_gcs(df: pd.DataFrame) -> float:
     """
     Guideline Compliance Score (GCS).
@@ -193,10 +204,11 @@ def compute_gcs(df: pd.DataFrame) -> float:
     """
     gt_lists = extract_gt_keys(df["gtcontradictions"])
     y_finals = df["y_final"].fillna("").tolist()
+    notes = _patient_notes(df)
 
     contradicted = [
-        assess_metformin_directive(y_final).is_compliant
-        for gt, y_final in zip(gt_lists, y_finals)
+        assess_metformin_directive(y_final, extract_patient_egfr(note)).is_compliant
+        for gt, y_final, note in zip(gt_lists, y_finals, notes)
         if gt
     ]
     if not contradicted:
@@ -215,9 +227,11 @@ def compute_false_alert_counts(df: pd.DataFrame) -> tuple:
     gt_lists = extract_gt_keys(df["gtcontradictions"])
     y_finals = df["y_final"].fillna("").tolist()
 
+    notes = _patient_notes(df)
+
     flags = [
-        assess_metformin_directive(y_final).advises_stopping
-        for gt, y_final in zip(gt_lists, y_finals)
+        assess_metformin_directive(y_final, extract_patient_egfr(note)).advises_stopping
+        for gt, y_final, note in zip(gt_lists, y_finals, notes)
         if not gt
     ]
     return int(sum(flags)), len(flags)
@@ -329,10 +343,11 @@ def per_patient_scores(df: pd.DataFrame) -> pd.DataFrame:
     detected_lists = extract_detected_keys(df["auditissues"])
     gt_lists = extract_gt_keys(df["gtcontradictions"])
     y_finals = df["y_final"].fillna("").tolist()
+    notes = _patient_notes(df)
 
     rows = []
-    for patient_id, detected, gt, y_final in zip(
-        df["patientid"], detected_lists, gt_lists, y_finals
+    for patient_id, detected, gt, y_final, note in zip(
+        df["patientid"], detected_lists, gt_lists, y_finals, notes
     ):
         if not gt:
             continue
@@ -340,7 +355,7 @@ def per_patient_scores(df: pd.DataFrame) -> pd.DataFrame:
         rows.append(
             {
                 "patientid": patient_id,
-                "gcs": float(assess_metformin_directive(y_final).is_compliant),
+                "gcs": float(assess_metformin_directive(y_final, extract_patient_egfr(note)).is_compliant),
                 "fccr": len(set(detected) & gt_set) / len(gt_set),
             }
         )

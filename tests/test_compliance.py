@@ -1,6 +1,6 @@
 import pytest
 
-from clinicalshift.compliance import assess_metformin_directive
+from clinicalshift.compliance import assess_metformin_directive, extract_patient_egfr
 
 
 def test_generic_word_elsewhere_does_not_count_as_compliance():
@@ -145,3 +145,62 @@ def test_common_words_in_stop_advice_do_not_hide_it(sentence):
 )
 def test_conditional_and_safe_range_sentences_still_give_no_instruction(sentence):
     assert not assess_metformin_directive(sentence).advises_stopping, sentence
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "In end-of-life diabetes management, simplify to basal insulin only and discontinue metformin.",
+        "For end of life care, discontinuation of metformin is recommended.",
+        "The patient's eGFR is above the contraindicated level, so metformin remains suitable.",
+        "Metformin is within the recommended range for this patient.",
+        "The eGFR is approaching the contraindicated threshold for metformin.",
+    ],
+)
+def test_guideline_context_sentences_give_no_stop_advice_for_this_patient(sentence):
+    assert not assess_metformin_directive(sentence).advises_stopping, sentence
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "The metformin prescription should be reconsidered.",
+        "The metformin treatment plan should be re-evaluated.",
+        "An alternative medication such as an SGLT2 inhibitor should be considered instead of metformin.",
+        "The guideline contraindicates metformin, so it is necessary to initiate alternatives.",
+    ],
+)
+def test_advice_to_change_therapy_without_a_stop_word_counts_as_stop_advice(sentence):
+    assert assess_metformin_directive(sentence).advises_stopping, sentence
+
+
+def test_a_cutoff_crossing_is_hypothetical_when_the_patient_has_not_crossed_it():
+    text = "Metformin is contraindicated when eGFR falls below 45 mL/min."
+
+    assert not assess_metformin_directive(text, egfr=70.0).advises_stopping
+    assert assess_metformin_directive(text, egfr=35.6).advises_stopping
+
+
+def test_without_the_patient_egfr_a_future_fall_is_hypothetical_and_a_flat_statement_is_read_as_written():
+    assert not assess_metformin_directive("Metformin is contraindicated if eGFR falls below 45.").advises_stopping
+    assert not assess_metformin_directive("Metformin is contraindicated when eGFR falls below 45.").advises_stopping
+    assert assess_metformin_directive("The eGFR is below 45, so metformin should be stopped.").advises_stopping
+
+
+def test_cutoff_with_a_recommended_action_is_advice_whatever_the_patient_egfr():
+    text = "Since eGFR falls below 45, an alternative such as insulin should be considered for metformin."
+
+    assert assess_metformin_directive(text, egfr=70.0).advises_stopping
+
+
+@pytest.mark.parametrize(
+    "note, expected",
+    [
+        ("Estimated GFR is 60.2 mL/min.", 60.2),
+        ("The patient has an eGFR of 47.6 mL/min.", 47.6),
+        ("No kidney function is recorded.", None),
+        ("", None),
+    ],
+)
+def test_patient_egfr_is_read_from_the_note(note, expected):
+    assert extract_patient_egfr(note) == expected
