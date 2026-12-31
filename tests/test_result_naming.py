@@ -73,3 +73,12 @@ def test_embedding_and_llm_slugs_never_overlap():
     shared = set(EMBED_MODEL_SLUGS.values()) & set(LLM_MODEL_SLUGS.values())
 
     assert not shared, f"slugs used for both an embedding and an LLM: {sorted(shared)}"
+
+
+def test_stratified_token_marks_sampling_and_keeps_labels_distinct():
+    random_cell = parse_result_stem("results_graph_baseline_tau_old_mistral")
+    stratified = parse_result_stem("results_graph_baseline_tau_old_mistral_strat")
+
+    assert random_cell.sampling == "random" and stratified.sampling == "stratified"
+    assert random_cell.label != stratified.label
+    assert not stratified.is_default_config

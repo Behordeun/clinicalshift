@@ -407,6 +407,7 @@ def summarize_condition(path: Path) -> Dict[str, Any]:
         "regime": cell.regime,
         "llm": cell.llm,
         "embedding": cell.embedding,
+        "sampling": cell.sampling,
         "n": n,
         "n_contradicted": n_contradicted,
         "n_uncontradicted": n_uncontradicted,
@@ -440,16 +441,15 @@ def compute_paired_comparisons(paths: List[Path]) -> pd.DataFrame:
     scores_by_cell: Dict[tuple, pd.DataFrame] = {}
     for path in paths:
         cell = parse_result_stem(path.stem)
-        scores_by_cell[(cell.regime, cell.llm, cell.embedding, cell.mode)] = per_patient_scores(
-            pd.read_csv(path)
-        )
+        key = (cell.regime, cell.llm, cell.embedding, cell.sampling, cell.mode)
+        scores_by_cell[key] = per_patient_scores(pd.read_csv(path))
 
     rows: List[Dict[str, Any]] = []
-    for (regime, llm, embedding, mode), treatment in sorted(scores_by_cell.items()):
+    for (regime, llm, embedding, sampling, mode), treatment in sorted(scores_by_cell.items()):
         for treatment_mode, reference_mode in PAIRED_COMPARISONS:
             if mode != treatment_mode:
                 continue
-            reference = scores_by_cell.get((regime, llm, embedding, reference_mode))
+            reference = scores_by_cell.get((regime, llm, embedding, sampling, reference_mode))
             if reference is None:
                 continue
             matched = treatment.index.intersection(reference.index)
@@ -463,6 +463,7 @@ def compute_paired_comparisons(paths: List[Path]) -> pd.DataFrame:
                         "regime": regime,
                         "llm": llm,
                         "embedding": embedding,
+                        "sampling": sampling,
                         "treatment": treatment_mode,
                         "reference": reference_mode,
                         "metric": metric.upper(),
@@ -476,8 +477,13 @@ def compute_paired_comparisons(paths: List[Path]) -> pd.DataFrame:
 
 
 def default_config_rows(df_stats: pd.DataFrame) -> pd.DataFrame:
-    """Rows for the default LLM and embedding, so plots do not overlay model variants."""
-    return df_stats[(df_stats["llm"] == "llama3") & (df_stats["embedding"] == "minilm")].copy()
+    """Rows for the default LLM, embedding and random sampling, so plots do not overlay variants."""
+    is_default = (
+        (df_stats["llm"] == "llama3")
+        & (df_stats["embedding"] == "minilm")
+        & (df_stats["sampling"] == "random")
+    )
+    return df_stats[is_default].copy()
 
 
 # ---------------------------------------------------------------------
