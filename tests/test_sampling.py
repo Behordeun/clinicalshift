@@ -54,3 +54,15 @@ def test_too_few_control_patients_is_rejected():
 def test_negative_stratum_size_is_rejected():
     with pytest.raises(ValueError):
         stratified_sample(_prepared(5, 5), n_contradicted=-1, n_control=1, seed=1)
+
+
+def test_missing_contradiction_labels_are_treated_as_controls():
+    frame = _prepared(5, 20)
+    missing_ids = set(frame["patientid"].iloc[-3:])
+    frame.loc[frame["patientid"].isin(missing_ids), "gtcontradictions"] = None
+
+    sample = stratified_sample(frame, n_contradicted=5, n_control=20, seed=2)
+
+    flagged = sample["gtcontradictions"].fillna("[]") != "[]"
+    assert int(flagged.sum()) == 5
+    assert missing_ids <= set(sample.loc[~flagged, "patientid"])

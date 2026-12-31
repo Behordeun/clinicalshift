@@ -25,7 +25,8 @@ def stratified_sample(
     if n_contradicted < 0 or n_control < 0:
         raise ValueError("Stratum sizes must be non-negative.")
 
-    has_contradiction = prepared["gtcontradictions"].astype(str).str.strip() != "[]"
+    # A missing label means no recorded contradiction, so it joins the control stratum.
+    has_contradiction = prepared["gtcontradictions"].fillna("[]").astype(str).str.strip() != "[]"
     contradicted = prepared[has_contradiction]
     controls = prepared[~has_contradiction]
 

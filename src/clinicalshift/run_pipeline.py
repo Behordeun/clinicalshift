@@ -773,7 +773,7 @@ def run_condition(
         raise ValueError(f"mode must be one of {VALID_MODES}")
 
     df = load_patients(patients_path)
-    is_stratified = n_contradicted > 0
+    is_stratified = n_contradicted > 0 or n_control > 0
     if not is_stratified and 0 < n < len(df):
         df = df.sample(n=n, random_state=seed).reset_index(drop=True)
 
@@ -904,9 +904,9 @@ def main():
         suffix_parts.append(embed_slug)
     if llm_slug != "llama3":
         suffix_parts.append(llm_slug)
-    if args.n_contradicted > 0:
-        if args.n_control <= 0:
-            parser.error("--n-control must be positive when --n-contradicted is set")
+    if args.n_contradicted > 0 or args.n_control > 0:
+        if args.n_contradicted <= 0 or args.n_control <= 0:
+            parser.error("--n-contradicted and --n-control must both be positive when either is set")
         suffix_parts.append(STRATIFIED_SLUG)
     output_suffix = "_" + "_".join(suffix_parts) if suffix_parts else ""
 
