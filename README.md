@@ -77,6 +77,12 @@ make all    # Full pipeline: data → vectorstores → verify → run → metric
 make smoke  # Quick test: 10 patients × all conditions (~10 min)
 ```
 
+### Query expansion
+
+Retrieval can add synonym queries drawn from a local lexicon (MeSH descriptors plus RxClass ATC classes) and fuse the ranked lists with reciprocal rank fusion (k=60). Pass `--query-expansion` to `run_pipeline`. By default the expanded retrieval goes to the auditor only (`--expansion-scope auditor`). With `--expansion-scope all` the summary model sees it as well, which raises the false-alert rate on safe patients, so it is off by default. Result file names carry a `qx` (all) or `qxa` (auditor) token.
+
+The lexicon lives in `data/query_lexicon.json` and is rebuilt with `python scripts/build_query_lexicon.py`. The build is deterministic and uses no language model.
+
 ---
 
 ## Metrics
