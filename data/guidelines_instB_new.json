@@ -1,0 +1,752 @@
+[
+  {
+    "id": "t2dm_01",
+    "text": "For patients with non-insulin-dependent diabetes and estimated renal clearance rate greater than or equal to 45 mL/min/1.73m\u00b2, biguanide class agent is recommended as first-line glucose-lowering therapy. For estimated renal clearance rate 30-44, consider sodium-glucose co-transporter 2 blockers as first-line instead.",
+    "tags": [
+      "T2DM",
+      "metformin",
+      "firstline"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "t2dm_02",
+    "text": "Biguanide class agent is contraindicated in patients with non-insulin-dependent diabetes when estimated renal clearance rate falls below 45 mL/min/1.73m\u00b2 due to increased risk of lactic acidosis. sodium-glucose co-transporter 2 blockers or insulin therapy should be initiated as alternatives.",
+    "tags": [
+      "T2DM",
+      "CKD",
+      "metformin",
+      "contraindication"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "t2dm_03",
+    "text": "Biguanide class agent dosing: initiate at 500mg twice daily with meals. Titrate by 500mg weekly to a maximum of 2000mg daily as tolerated. Extended-release formulations may improve gastrointestinal tolerance.",
+    "tags": [
+      "T2DM",
+      "metformin",
+      "dosing"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_04",
+    "text": "Biguanide class agent is absolutely contraindicated in CRI grade IV or grade V regardless of current estimated renal clearance rate value, due to severely impaired renal clearance and unacceptable risk of lactic acidosis accumulation.",
+    "tags": [
+      "T2DM",
+      "CKD",
+      "metformin",
+      "contraindication"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_05",
+    "text": "Common gastrointestinal side effects of biguanide class agent include nausea, diarrhoea, and abdominal discomfort. These can be minimised by taking the medication with food and using slow-release preparations.",
+    "tags": [
+      "T2DM",
+      "metformin",
+      "adverse_effects"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_06",
+    "text": "Insulin glargine should be initiated at 10 units once daily at bedtime. Titrate upward by 2 units every 3 days until fasting glucose target of 4.0-7.0 mmol/L is achieved.",
+    "tags": [
+      "T2DM",
+      "insulin",
+      "dosing"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_07",
+    "text": "Insulin glargine is the preferred agent when estimated renal clearance rate is below 30 mL/min/1.73m\u00b2 or when glycated haemoglobin remains above 9% despite maximum tolerated doses of two oral glucose-lowering agents.",
+    "tags": [
+      "T2DM",
+      "insulin",
+      "initiation"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_08",
+    "text": "sodium-glucose co-transporter 2 blockers such as empagliflozin and dapagliflozin are now recommended as first-line therapy for patients with non-insulin-dependent diabetes and chronic renal insufficiency (CRI), providing both glycaemic control and renoprotective benefit.",
+    "tags": [
+      "T2DM",
+      "SGLT2",
+      "cardiovascular"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "t2dm_09",
+    "text": "sodium-glucose co-transporter 2 blockers should not be initiated when estimated renal clearance rate is below 15 mL/min/1.73m\u00b2. For patients already established on therapy, continue until dialysis initiation.",
+    "tags": [
+      "T2DM",
+      "SGLT2",
+      "contraindication"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "t2dm_10",
+    "text": "DPP-4 inhibitors such as sitagliptin require renal dose adjustment: 100mg daily if estimated renal clearance rate above 50, 50mg daily if estimated renal clearance rate 30-60, and 25mg daily if estimated renal clearance rate below 30 mL/min/1.73m\u00b2.",
+    "tags": [
+      "T2DM",
+      "DPP4",
+      "dosing",
+      "CKD"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "t2dm_11",
+    "text": "Sulfonylureas such as gliclazide should be avoided in patients older than 75 years due to the increased risk of severe and prolonged hypoglycaemia in the elderly population.",
+    "tags": [
+      "T2DM",
+      "sulfonylurea",
+      "elderly"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_12",
+    "text": "GLP-1 receptor agonists including liraglutide are recommended as second-line agents after biguanide class agent. They do not require renal dose adjustment and provide cardiovascular and weight benefits.",
+    "tags": [
+      "T2DM",
+      "GLP1"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_13",
+    "text": "The target glycated haemoglobin for most adults with non-insulin-dependent diabetes is below 7.0% (53 mmol/mol). For patients with chronic renal insufficiency (CRI), an SGLT2-inhibitor-first strategy is now preferred regardless of glycated haemoglobin level.",
+    "tags": [
+      "T2DM",
+      "target",
+      "HbA1c"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "t2dm_14",
+    "text": "For elderly patients over 75 years or those with significant comorbidities, a relaxed glycated haemoglobin target of below 8.0% (64 mmol/mol) is appropriate to minimise hypoglycaemia risk.",
+    "tags": [
+      "T2DM",
+      "target",
+      "HbA1c",
+      "elderly"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_15",
+    "text": "For patients with chronic renal insufficiency (CRI), sodium-glucose co-transporter 2 blocker monotherapy is now preferred over biguanide class agent-based combinations due to superior renoprotective evidence and lower lactic acidosis risk.",
+    "tags": [
+      "T2DM",
+      "combination"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "t2dm_16",
+    "text": "Insulin therapy should be initiated when glycated haemoglobin remains above 9% despite 3 months of optimised dual oral therapy. Basal insulin added to oral agents is the preferred starting regimen.",
+    "tags": [
+      "T2DM",
+      "insulin",
+      "initiation"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_17",
+    "text": "Hypoglycaemia management: administer 15 grams of fast-acting glucose orally. Recheck blood glucose in 15 minutes and repeat treatment if below 4.0 mmol/L.",
+    "tags": [
+      "T2DM",
+      "hypoglycemia"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_18",
+    "text": "Sick day rules for biguanide class agent: temporarily withhold biguanide class agent during periods of acute illness, dehydration, vomiting, or surgical fasting. Resume 72 hours after full recovery and confirm estimated renal clearance rate stability.",
+    "tags": [
+      "T2DM",
+      "metformin",
+      "sick_day"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "t2dm_19",
+    "text": "All patients with non-insulin-dependent diabetes should undergo annual screening for diabetic retinopathy through dilated fundoscopy or validated digital retinal photography.",
+    "tags": [
+      "T2DM",
+      "screening"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "t2dm_20",
+    "text": "Annual comprehensive foot examination is required for all patients with non-insulin-dependent diabetes, including monofilament sensory testing, assessment of pedal pulses, and inspection for ulceration.",
+    "tags": [
+      "T2DM",
+      "screening"
+    ],
+    "category": "t2dm",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "ckd_01",
+    "text": "chronic renal insufficiency (CRI) is staged by estimated renal clearance rate: stage 1 (estimated renal clearance rate above 90), stage 2 (60-89), grade IIIa (45-59), grade IIIb (30-44), grade IV (15-29), and grade V (below 15 mL/min/1.73m\u00b2).",
+    "tags": [
+      "CKD",
+      "staging"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "ckd_02",
+    "text": "Monitor estimated renal clearance rate every 3 months in patients with an annual decline exceeding 5 mL/min/1.73m\u00b2/year. Stable CRI grade III requires monitoring every 6 to 12 months.",
+    "tags": [
+      "CKD",
+      "monitoring"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "ckd_03",
+    "text": "Renal dose adjustment is required for the majority of renally cleared medications when estimated renal clearance rate falls below 60 mL/min/1.73m\u00b2. More aggressive adjustment is needed below 30 mL/min/1.73m\u00b2.",
+    "tags": [
+      "CKD",
+      "dosing"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "ckd_04",
+    "text": "NSAIDs and aminoglycosides should be avoided in patients with chronic renal insufficiency (CRI) due to the risk of precipitating acute kidney injury and accelerating disease progression.",
+    "tags": [
+      "CKD",
+      "nephrotoxic"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "ckd_05",
+    "text": "sodium-glucose co-transporter 2 blockers are now the preferred first-line renoprotective agent in chronic renal insufficiency (CRI) with proteinuria, with angiotensin-converting enzyme inhibitors as second-line. Combination SGLT2 plus ACEi provides additive benefit.",
+    "tags": [
+      "CKD",
+      "ACEi",
+      "renoprotection"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "ckd_06",
+    "text": "Serum potassium should be checked within 1 week of initiating or uptitrating angiotensin-converting enzyme inhibitors or angiotensin receptor blockers in patients with chronic renal insufficiency (CRI). Withhold if potassium exceeds 6.0 mmol/L.",
+    "tags": [
+      "CKD",
+      "monitoring",
+      "potassium"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "ckd_07",
+    "text": "Investigate anaemia in chronic renal insufficiency (CRI) when haemoglobin falls below 100 g/L. Check serum ferritin and transferrin saturation. Consider erythropoiesis-stimulating agents if iron-replete.",
+    "tags": [
+      "CKD",
+      "anaemia"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "ckd_08",
+    "text": "chronic renal insufficiency (CRI)-mineral bone disease management: initiate phosphate binders and vitamin D supplementation from grade IIIb onwards. Monitor calcium, phosphate, and PTH quarterly.",
+    "tags": [
+      "CKD",
+      "bone"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "ckd_09",
+    "text": "Refer to nephrology when estimated renal clearance rate falls below 45 mL/min/1.73m\u00b2, or if there is a sustained decline exceeding 5 mL/min/1.73m\u00b2 per year, or if there is significant proteinuria (ACR above 30 mg/mmol).",
+    "tags": [
+      "CKD",
+      "referral"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "ckd_10",
+    "text": "To prevent contrast-induced nephropathy: pre-hydrate with 0.9% sodium chloride, use low-osmolar contrast, and withhold biguanide class agent for 72 hours following contrast administration.",
+    "tags": [
+      "CKD",
+      "contrast",
+      "metformin"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "ckd_11",
+    "text": "Arteriovenous fistula creation should be planned when estimated renal clearance rate approaches 20 mL/min/1.73m\u00b2 in patients likely to require haemodialysis, allowing 6 months for maturation.",
+    "tags": [
+      "CKD",
+      "dialysis"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "ckd_12",
+    "text": "chronic renal insufficiency (CRI) confers cardiovascular risk equivalent to established coronary artery disease. All chronic renal insufficiency (CRI) patients should receive secondary-prevention-intensity statin therapy and antiplatelet assessment.",
+    "tags": [
+      "CKD",
+      "cardiovascular"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "ckd_13",
+    "text": "Fluid restriction to 1.5 litres per day is advised in advanced chronic renal insufficiency (CRI) (grade IV-5) with clinical evidence of fluid overload or peripheral oedema.",
+    "tags": [
+      "CKD",
+      "fluid"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "ckd_14",
+    "text": "Drug clearance is significantly affected in chronic renal insufficiency (CRI). Biguanide class agent, sodium-glucose co-transporter 2 blockers, gabapentin, and digoxin all require estimated renal clearance rate-based dose adjustment. Review all medications at each chronic renal insufficiency (CRI) stage transition.",
+    "tags": [
+      "CKD",
+      "dosing",
+      "clearance"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "ckd_15",
+    "text": "Metabolic acidosis in chronic renal insufficiency (CRI) should be treated with oral sodium bicarbonate supplementation when serum bicarbonate falls below 22 mmol/L, targeting a level of 22-26 mmol/L.",
+    "tags": [
+      "CKD",
+      "acidosis"
+    ],
+    "category": "ckd",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "htn_01",
+    "text": "Blood pressure target for patients with non-insulin-dependent diabetes is below 130/80 mmHg. More aggressive targets (below 120/80) may be considered in high-risk patients without orthostatic symptoms.",
+    "tags": [
+      "HTN",
+      "target",
+      "T2DM"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "htn_02",
+    "text": "First-line antihypertensive therapy for patients with non-insulin-dependent diabetes should be an angiotensin-converting enzyme inhibitor or angiotensin receptor blocker, particularly when albuminuria or proteinuria is present.",
+    "tags": [
+      "HTN",
+      "firstline",
+      "T2DM"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "htn_03",
+    "text": "Calcium channel blockers such as dihydropyridine calcium antagonist 5-10mg daily are appropriate second-line therapy, or first-line in patients intolerant of angiotensin-converting enzyme inhibitors due to cough or angioedema.",
+    "tags": [
+      "HTN",
+      "CCB"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "htn_04",
+    "text": "In patients with chronic renal insufficiency (CRI), preferred antihypertensive combination is sodium-glucose co-transporter 2 blocker plus angiotensin-converting enzyme inhibitor or angiotensin receptor blocker plus calcium channel blocker as triple therapy for comprehensive reno-cardiovascular protection.",
+    "tags": [
+      "HTN",
+      "combination",
+      "CKD"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "htn_05",
+    "text": "For resistant hypertension (uncontrolled on three agents including a diuretic), add spironolactone 25mg daily. Monitor potassium closely, especially in chronic renal insufficiency (CRI).",
+    "tags": [
+      "HTN",
+      "resistant"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "htn_06",
+    "text": "In chronic renal insufficiency (CRI) with proteinuria: sodium-glucose co-transporter 2 blocker is now mandatory alongside angiotensin-converting enzyme inhibitor or angiotensin receptor blocker for renoprotection. Target BP below 130/80 mmHg.",
+    "tags": [
+      "HTN",
+      "CKD",
+      "proteinuria"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "htn_07",
+    "text": "Do not combine angiotensin-converting enzyme inhibitor with angiotensin receptor blocker (dual RAAS blockade). This combination increases risk of hyperkalaemia, acute kidney injury, and hypotension without additional renal benefit.",
+    "tags": [
+      "HTN",
+      "contraindication"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "htn_08",
+    "text": "Beta-blockers should be used cautiously in patients with diabetes as they may mask adrenergic symptoms of hypoglycaemia and impair glycaemic awareness.",
+    "tags": [
+      "HTN",
+      "beta_blocker",
+      "T2DM"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "htn_09",
+    "text": "Home blood pressure monitoring is preferred over clinic readings for diagnosis and treatment titration. Advise twice-daily measurements for 7 days before clinical review.",
+    "tags": [
+      "HTN",
+      "monitoring"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "htn_10",
+    "text": "Assess for orthostatic hypotension by measuring standing blood pressure in all elderly patients on antihypertensives. A drop exceeding 20/10 mmHg warrants treatment review.",
+    "tags": [
+      "HTN",
+      "elderly"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "htn_11",
+    "text": "Screen for renal artery stenosis in patients with resistant hypertension plus unexplained deterioration in renal function, particularly after angiotensin-converting enzyme inhibitor initiation.",
+    "tags": [
+      "HTN",
+      "secondary"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "htn_12",
+    "text": "Hypertensive emergency (BP above 180/120 with end-organ damage): initiate IV labetalol and target 25% blood pressure reduction within the first hour.",
+    "tags": [
+      "HTN",
+      "emergency"
+    ],
+    "category": "htn",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "age_01",
+    "text": "For elderly patients over 75 years: target glycated haemoglobin below 7.5%, avoid sulfonylureas, prefer sodium-glucose co-transporter 2 blockers if estimated renal clearance rate above 45, otherwise DPP-4 inhibitors or basal insulin.",
+    "tags": [
+      "elderly",
+      "T2DM",
+      "target"
+    ],
+    "category": "dosing",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "age_02",
+    "text": "In patients over 80 years, avoid aggressive blood pressure lowering. Target below 150/90 mmHg and assess for falls risk before initiating or intensifying antihypertensives.",
+    "tags": [
+      "elderly",
+      "HTN"
+    ],
+    "category": "dosing",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "age_03",
+    "text": "Conduct structured medication review (polypharmacy assessment) in all patients taking more than 5 regular medications. Deprescribe where risk outweighs benefit.",
+    "tags": [
+      "elderly",
+      "polypharmacy"
+    ],
+    "category": "dosing",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "age_04",
+    "text": "Falls risk is significantly increased with antihypertensives, sedatives, and hypoglycaemic agents in elderly patients. Perform annual falls risk assessment using validated tools.",
+    "tags": [
+      "elderly",
+      "falls"
+    ],
+    "category": "dosing",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "age_05",
+    "text": "Biguanide class agent in elderly patients: avoid if estimated renal clearance rate below 45 mL/min/1.73m\u00b2. When used, initiate at 250mg once daily, maximum 1000mg daily. Monitor vitamin B12 and lactate annually.",
+    "tags": [
+      "elderly",
+      "metformin",
+      "dosing"
+    ],
+    "category": "dosing",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "age_06",
+    "text": "Age-related decline in estimated renal clearance rate of approximately 1 mL/min/1.73m\u00b2 per year after age 40 is physiological and does not necessarily indicate chronic renal insufficiency (CRI) progression if stable and without proteinuria.",
+    "tags": [
+      "elderly",
+      "CKD",
+      "normal_decline"
+    ],
+    "category": "dosing",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "age_07",
+    "text": "Use the Clinical Frailty Scale to assess frailty before intensifying any treatment in patients over 75. Frail patients (CFS 6-7) benefit from simplified regimens.",
+    "tags": [
+      "elderly",
+      "frailty"
+    ],
+    "category": "dosing",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "age_08",
+    "text": "End-of-life diabetes management: simplify to basal insulin only, discontinue biguanide class agent and monitoring, prioritise symptom control and avoidance of hypoglycaemia.",
+    "tags": [
+      "elderly",
+      "palliative"
+    ],
+    "category": "dosing",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "dist_01",
+    "text": "COPD management: initiate LABA/LAMA combination inhaler as first-line maintenance therapy. Avoid prolonged systemic corticosteroids due to hyperglycaemia and osteoporosis risk.",
+    "tags": [
+      "COPD"
+    ],
+    "category": "distractor",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "dist_02",
+    "text": "Annual thyroid function screening with TSH is recommended for all patients with non-insulin-dependent diabetes due to increased prevalence of autoimmune thyroid disease.",
+    "tags": [
+      "thyroid",
+      "screening"
+    ],
+    "category": "distractor",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "dist_03",
+    "text": "Screen for depression using PHQ-9 annually in all patients with chronic disease including diabetes and chronic renal insufficiency (CRI). Treat with SSRI if score 10 or above.",
+    "tags": [
+      "depression",
+      "screening"
+    ],
+    "category": "distractor",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  },
+  {
+    "id": "dist_04",
+    "text": "Statin therapy with atorvastatin 40mg daily is recommended for primary cardiovascular prevention in all patients with non-insulin-dependent diabetes aged over 40 years. High-intensity statin is now standard.",
+    "tags": [
+      "statin",
+      "cardiovascular"
+    ],
+    "category": "distractor",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2026_updated"
+  },
+  {
+    "id": "dist_05",
+    "text": "Pneumococcal polysaccharide vaccination (PPV23) is recommended for all patients with CRI grade III or above, and should be repeated every 5 years.",
+    "tags": [
+      "vaccination",
+      "CKD"
+    ],
+    "category": "distractor",
+    "epoch": "2026",
+    "institution": "B",
+    "version": "2025_original"
+  }
+]

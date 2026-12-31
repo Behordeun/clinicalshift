@@ -152,6 +152,7 @@ def main():
             ("tau_new", DATA_DIR / "guidelines_tau_new.json"),
             ("instA", DATA_DIR / "guidelines_instA.json"),
             ("instB", DATA_DIR / "guidelines_instB.json"),
+            ("instB_new", DATA_DIR / "guidelines_instB_new.json"),
         ]
 
         for coll_name, path in collections:
