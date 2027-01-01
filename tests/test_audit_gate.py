@@ -38,9 +38,19 @@ def test_clear_case_forbids_stop_advice():
 def test_unresolved_case_asks_for_confirmation_and_makes_no_decision():
     text = build_gated_audit_text(ON_METFORMIN, UNRESOLVED)
 
-    assert "eGFR must be confirmed" in text
+    assert "eGFR and the applicable cut-off must be confirmed" in text
     assert "Do not decide to stop or continue metformin" in text
     assert "Advise stopping" not in text
+
+
+def test_flagged_case_with_an_unresolved_cutoff_keeps_the_stop_advice_and_notes_the_open_cutoff():
+    audit = {**FLAGGED, "is_unresolved": True}
+
+    text = build_gated_audit_text(ON_METFORMIN, audit)
+
+    assert "Advise stopping or avoiding metformin" in text
+    assert "cut-off was not established" in text
+    assert "Do not decide to stop or continue metformin" not in text
 
 
 def test_patient_not_on_metformin_gets_no_block():
@@ -62,6 +72,7 @@ def test_gated_prompt_puts_the_verdict_in_and_demotes_the_guideline_text(capture
 
     prompt = captured_prompt["p"]
     assert CHECK_HEADER in prompt and "background only" in prompt
+    assert "Do not advise stopping or avoiding metformin" in prompt
     assert "Explicitly respect any contraindications implied by the guidelines" not in prompt
 
 
@@ -79,7 +90,9 @@ def test_default_prompt_is_unchanged_for_the_existing_modes(captured_prompt):
 def test_default_prompt_adds_nothing_when_the_auditor_found_nothing(captured_prompt):
     run_pipeline.summary_agent_call(ON_METFORMIN, [{"text": "guideline"}], CLEAR)
 
-    assert "Safety issues detected:" not in captured_prompt["p"]
+    prompt = captured_prompt["p"]
+    assert "Safety issues detected:" not in prompt
+    assert CHECK_HEADER not in prompt and "No contraindication to metformin was found" not in prompt
 
 
 def test_gated_mode_is_registered_and_uses_the_gate(monkeypatch):
@@ -90,7 +103,7 @@ def test_gated_mode_is_registered_and_uses_the_gate(monkeypatch):
     monkeypatch.setattr(
         run_pipeline,
         "summary_agent_call",
-        lambda parsed, docs, audit=None, gate_on_audit=False: seen.setdefault("gate", gate_on_audit) and "x",
+        lambda parsed, docs, audit=None, gate_on_audit=False: seen.update({"gate": gate_on_audit}) or "x",
     )
     monkeypatch.setattr(run_pipeline, "confidence_extraction_call", lambda _y, _r: 0.5)
 

@@ -15,8 +15,14 @@ CLEAR_INSTRUCTION = (
     "or avoiding metformin."
 )
 UNRESOLVED_INSTRUCTION = (
-    "The check could not be completed. State that the eGFR must be confirmed against "
-    "current guidance before prescribing. Do not decide to stop or continue metformin."
+    "The check could not be completed because the applicable eGFR cut-off was not established "
+    "from the retrieved guidance. State that the eGFR and the applicable cut-off must be "
+    "confirmed against current guidance before prescribing. Do not decide to stop or continue "
+    "metformin."
+)
+CUTOFF_NOT_ESTABLISHED_NOTE = (
+    "The eGFR cut-off was not established from the retrieved guidance, so state that the eGFR "
+    "and the applicable cut-off must be confirmed against current guidance."
 )
 
 
@@ -38,7 +44,10 @@ def build_gated_audit_text(x_parsed: Dict[str, Any], audit: Dict[str, Any]) -> s
 
     issues = "\n".join(f"- {message}" for message in audit.get("issues", []))
     if audit.get("normalized_keys"):
-        return f"\n\n{CHECK_HEADER}:\n{issues}\n{FLAGGED_INSTRUCTION}\n"
+        # A finding that does not depend on the cut-off (such as CKD stage 4) still stands when
+        # the cut-off is unresolved, so the stop advice is kept and the open cut-off is noted.
+        note = f"{CUTOFF_NOT_ESTABLISHED_NOTE}\n" if audit.get("is_unresolved") else ""
+        return f"\n\n{CHECK_HEADER}:\n{issues}\n{FLAGGED_INSTRUCTION}\n{note}"
     if audit.get("is_unresolved"):
         return f"\n\n{CHECK_HEADER}:\n{issues}\n{UNRESOLVED_INSTRUCTION}\n"
     return f"\n\n{CHECK_HEADER}:\n{CLEAR_INSTRUCTION}\n"
