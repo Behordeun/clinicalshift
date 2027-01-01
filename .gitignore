@@ -20,6 +20,10 @@ data/*
 # Results (regenerated via `make run` / `make metrics`)
 results/*
 !results/.gitkeep
+results_*/
+
+# Local annotation working files
+labeling/
 
 # Environment
 .env
@@ -32,3 +36,9 @@ archives
 # Submission-specific files (venue templates, zips)
 docs/*
 !docs/.gitkeep
+
+# Logs
+*.log
+
+# Local editor rules
+.github/instructions/codacy.instructions.md
