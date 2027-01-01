@@ -22,7 +22,7 @@ graph TD
     E -->|ChromaDB + GPU embedding| F[data/chroma_db/]
     B --> G[run-pipeline]
     F --> G
-    G -->|5 modes × 5 regimes| H[results/results_*.csv]
+    G -->|6 modes × 5 regimes| H[results/results_*.csv]
     H --> I[compute-metrics]
     I --> J[results/metrics_summary.csv]
     H --> K[generate-figures]
@@ -31,7 +31,7 @@ graph TD
 
 ---
 
-## Experiment Matrix (5 modes × 5 regimes)
+## Experiment Matrix (6 modes × 5 regimes)
 
 | Mode | Description | RAG | Audit | Safety Loop |
 | ------ | ------------- | ----- | ------- | ------------- |
@@ -39,6 +39,7 @@ graph TD
 | `naive_rag` | Static baseline KB regardless of shift | ✅ | Post-hoc | ❌ |
 | `linear` | Shift-aware RAG, audit for eval only | ✅ | Post-hoc | ❌ |
 | `linear_audit_prompt` | Control: linear chain with the auditor output placed in the summary prompt, single pass | ✅ | ✅ | ❌ |
+| `linear_audit_gated` | Linear chain whose summary prompt always states the auditor's verdict for metformin (stop, no contraindication, or unresolved); guideline text is background only | ✅ | ✅ | ❌ |
 | `graph` | Full safety floor with iterative correction | ✅ | ✅ | ✅ |
 
 | Regime | Mechanism |
@@ -108,7 +109,7 @@ clinicalshift/
 │   ├── generate_patients.py    # 50K synthetic T2DM+CKD+HTN cohort
 │   ├── generate_guidelines.py  # 60 clinical guidelines × 5 collections
 │   ├── build_vectorstores.py   # ChromaDB with hash-based rebuild skip
-│   ├── run_pipeline.py         # 5 modes, parallel workers, checkpoint/resume
+│   ├── run_pipeline.py         # 6 modes, parallel workers, checkpoint/resume
 │   ├── compute_metrics.py      # SFI, FCCR, GCS, TCA, bootstrap CIs
 │   └── generate_figures.py     # Publication-quality matplotlib figures
 ├── docs/
