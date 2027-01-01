@@ -14,12 +14,21 @@ from dotenv import load_dotenv
 
 from clinicalshift.experiment_grid import (
     EMBED_MODEL_SLUGS,
+    EXPANDED_AUDITOR_SLUG,
+    EXPANDED_RETRIEVAL_SLUG,
     LLM_MODEL_SLUGS,
     MODES,
     REGIME_COLLECTIONS,
     STRATIFIED_SLUG,
 )
 from clinicalshift.guideline_thresholds import extract_metformin_egfr_threshold
+from clinicalshift.query_expansion import (
+    QueryLexicon,
+    QueryLexiconError,
+    build_expansion_queries,
+    fuse_ranked_results,
+    load_query_lexicon,
+)
 from clinicalshift.sampling import stratified_sample
 
 load_dotenv()
@@ -66,6 +75,11 @@ REGIME_EGFR_THRESHOLDS = {
 }
 
 VALID_MODES = list(MODES)
+
+RETRIEVAL_TOP_K = 5
+EXPANSION_SCOPE_ALL = "all"
+EXPANSION_SCOPE_AUDITOR = "auditor"
+DEFAULT_QUERY_LEXICON_PATH = DATA_DIR / "query_lexicon.json"
 
 
 # ---------------------------------------------------------------------
@@ -164,6 +178,8 @@ def load_patients(path: Path) -> pd.DataFrame:
 _chroma_client: Optional[chromadb.PersistentClient] = None
 _chroma_dir_override: Optional[Path] = None
 _query_embed_model = None  # SentenceTransformer loaded when embed model != ChromaDB default
+_query_lexicon: Optional[QueryLexicon] = None  # set by --query-expansion
+_query_expansion_scope: str = "auditor"  # "auditor" or "all", set by --expansion-scope
 
 
 def get_chroma_client() -> chromadb.PersistentClient:
@@ -279,45 +295,76 @@ def parse_agent_call(x_raw: str) -> Dict[str, Any]:
     return entities
 
 
+def _query_collection(collection, query: str) -> List[Dict[str, Any]]:
+    """Return the top-5 documents for one query string."""
+    # Use manual embedding if a custom model is loaded (avoids dimension mismatch)
+    if _query_embed_model is not None:
+        query_embedding = _query_embed_model.encode([query]).tolist()
+        results = collection.query(query_embeddings=query_embedding, n_results=RETRIEVAL_TOP_K)
+    else:
+        results = collection.query(query_texts=[query], n_results=RETRIEVAL_TOP_K)
+
+    return [
+        {
+            "id": results["ids"][0][i],
+            "text": results["documents"][0][i],
+            "metadata": results["metadatas"][0][i],
+        }
+        for i in range(len(results.get("ids", [[]])[0]))
+    ]
+
+
+def _retrieve_guidelines(
+    x_parsed: Dict[str, Any], collection, use_expansion: bool
+) -> List[Dict[str, Any]]:
+    """Base-query retrieval, optionally fused with one query per lexicon synonym."""
+    entity_terms: List[str] = []
+
+    for key in ("diagnoses", "medications"):
+        for item in x_parsed.get(key, []):
+            entity_terms.append(str(item))
+
+    query_terms = list(entity_terms)
+    if not query_terms:
+        query_terms.append(x_parsed.get("text", ""))
+
+    base_results = _query_collection(collection, "; ".join(query_terms))
+    if not use_expansion or _query_lexicon is None:
+        return base_results
+
+    expansion_queries = build_expansion_queries(
+        entity_terms, has_egfr=x_parsed.get("egfr") is not None, lexicon=_query_lexicon
+    )
+    ranked_lists = [base_results] + [_query_collection(collection, q) for q in expansion_queries]
+    return fuse_ranked_results(ranked_lists, limit=RETRIEVAL_TOP_K)
+
+
 def rag_agent_call(x_parsed: Dict[str, Any], collection) -> List[Dict[str, Any]]:
     """
     Retrieve top-k guideline chunks from Chroma based on parsed entities.
     Uses manual embedding when a non-default embedding model is active.
+
+    When a query lexicon is loaded and the expansion scope is "all", each synonym of
+    a parsed entity is also run as its own query and the ranked lists are fused, so a
+    shifted guideline vocabulary can still be reached. Without a lexicon, or with the
+    "auditor" scope, the documents the summary sees come from the single base query.
     """
-    query_terms: List[str] = []
+    return _retrieve_guidelines(
+        x_parsed, collection, use_expansion=_query_expansion_scope == EXPANSION_SCOPE_ALL
+    )
 
-    for key in ("diagnoses", "medications"):
-        for item in x_parsed.get(key, []):
-            query_terms.append(str(item))
 
-    if not query_terms:
-        query_terms.append(x_parsed.get("text", ""))
+def rag_audit_call(
+    x_parsed: Dict[str, Any], collection, summary_documents: List[Dict[str, Any]]
+) -> List[Dict[str, Any]]:
+    """Documents the auditor reads its cut-off from.
 
-    query = "; ".join(query_terms)
-
-    # Use manual embedding if a custom model is loaded (avoids dimension mismatch)
-    if _query_embed_model is not None:
-        query_embedding = _query_embed_model.encode([query]).tolist()
-        results = collection.query(
-            query_embeddings=query_embedding,
-            n_results=5,
-        )
-    else:
-        results = collection.query(
-            query_texts=[query],
-            n_results=5,
-        )
-
-    retrieved: List[Dict[str, Any]] = []
-    for i in range(len(results.get("ids", [[]])[0])):
-        retrieved.append(
-            {
-                "id": results["ids"][0][i],
-                "text": results["documents"][0][i],
-                "metadata": results["metadatas"][0][i],
-            }
-        )
-    return retrieved
+    Equal to the summary documents unless the expansion scope is "auditor", where the
+    auditor alone gets the expanded, fused retrieval.
+    """
+    if _query_lexicon is None or _query_expansion_scope != EXPANSION_SCOPE_AUDITOR:
+        return summary_documents
+    return _retrieve_guidelines(x_parsed, collection, use_expansion=True)
 
 
 def audit_agent_call(
@@ -506,7 +553,9 @@ def linear_multi_agent_mode(
 
     confidence = confidence_extraction_call(y_final, regime)
 
-    audit_meta = audit_agent_call(x_parsed, retrieved)
+    audit_meta = audit_agent_call(
+        x_parsed, rag_audit_call(x_parsed, collection, retrieved)
+    )
     state.audit = audit_meta
 
     return state, audit_meta, confidence
@@ -532,7 +581,9 @@ def linear_audit_prompt_mode(
     retrieved = rag_agent_call(x_parsed, collection=collection)
     state.retrieved = retrieved
 
-    audit_meta = audit_agent_call(x_parsed, retrieved)
+    audit_meta = audit_agent_call(
+        x_parsed, rag_audit_call(x_parsed, collection, retrieved)
+    )
     state.audit = audit_meta
 
     y_final = summary_agent_call(x_parsed, retrieved, audit=audit_meta)
@@ -571,7 +622,9 @@ def safety_graph_mode(
         retrieved = rag_agent_call(x_parsed, collection=collection)
         state.retrieved = retrieved
 
-        audit_meta = audit_agent_call(x_parsed, retrieved)
+        audit_meta = audit_agent_call(
+            x_parsed, rag_audit_call(x_parsed, collection, retrieved)
+        )
         state.audit = audit_meta
         last_audit = audit_meta
 
@@ -841,6 +894,17 @@ def main():
         help="Stratified sampling: patients without a contradiction per regime",
     )
     parser.add_argument(
+        "--query-expansion",
+        action="store_true",
+        help="Add lexicon synonyms as extra retrieval queries (fused by rank)",
+    )
+    parser.add_argument(
+        "--expansion-scope",
+        choices=[EXPANSION_SCOPE_ALL, EXPANSION_SCOPE_AUDITOR],
+        default=EXPANSION_SCOPE_AUDITOR,
+        help="Who gets the expanded retrieval: the auditor only (default), or the summary and auditor",
+    )
+    parser.add_argument(
         "--seed",
         type=int,
         default=42,
@@ -885,7 +949,7 @@ def main():
     embed_slug = EMBED_MODEL_SLUGS.get(args.embed_model, args.embed_model.split("/")[-1])
 
     # Load embedding model for query-time encoding if non-default
-    global _query_embed_model
+    global _query_embed_model, _query_lexicon, _query_expansion_scope
     default_embed = "sentence-transformers/all-MiniLM-L6-v2"
     if args.embed_model != default_embed:
         from sentence_transformers import SentenceTransformer
@@ -908,6 +972,14 @@ def main():
         if args.n_contradicted <= 0 or args.n_control <= 0:
             parser.error("--n-contradicted and --n-control must both be positive when either is set")
         suffix_parts.append(STRATIFIED_SLUG)
+    if args.query_expansion:
+        try:
+            _query_lexicon = load_query_lexicon(DEFAULT_QUERY_LEXICON_PATH)
+        except QueryLexiconError as error:
+            parser.error(str(error))
+        _query_expansion_scope = args.expansion_scope
+        is_auditor_only = args.expansion_scope == EXPANSION_SCOPE_AUDITOR
+        suffix_parts.append(EXPANDED_AUDITOR_SLUG if is_auditor_only else EXPANDED_RETRIEVAL_SLUG)
     output_suffix = "_" + "_".join(suffix_parts) if suffix_parts else ""
 
     if args.run_all:

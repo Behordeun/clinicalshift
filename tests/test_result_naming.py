@@ -82,3 +82,29 @@ def test_stratified_token_marks_sampling_and_keeps_labels_distinct():
     assert random_cell.sampling == "random" and stratified.sampling == "stratified"
     assert random_cell.label != stratified.label
     assert not stratified.is_default_config
+
+
+def test_expanded_retrieval_token_is_read_and_kept_out_of_default_config():
+    plain = parse_result_stem("results_graph_institution_swap_instB")
+    expanded = parse_result_stem("results_graph_institution_swap_instB_mistral_qx")
+
+    assert plain.retrieval == "plain" and expanded.retrieval == "expanded"
+    assert plain.label != expanded.label
+    assert not expanded.is_default_config
+
+
+def test_auditor_only_expansion_token_is_distinct_from_full_expansion():
+    full = parse_result_stem("results_graph_institution_swap_instB_mistral_qx")
+    auditor_only = parse_result_stem("results_graph_institution_swap_instB_mistral_qxa")
+
+    assert full.retrieval == "expanded" and auditor_only.retrieval == "expanded_auditor"
+    assert full.label != auditor_only.label
+    assert not auditor_only.is_default_config
+
+
+def test_llama_variants_are_distinct_model_slugs():
+    eight_b = parse_result_stem("results_graph_institution_swap_instB_llama31_qxa_strat")
+    three_b = parse_result_stem("results_graph_institution_swap_instB_llama32_qxa_strat")
+
+    assert eight_b.llm == "llama31" and three_b.llm == "llama32"
+    assert eight_b.label != three_b.label

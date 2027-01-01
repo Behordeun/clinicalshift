@@ -1,0 +1,57 @@
+{
+  "built_on": "2026-12-29",
+  "filter_rules": [
+    "drop labels containing a comma",
+    "drop labels containing parentheses",
+    "drop labels equal to the query term ignoring case",
+    "keep the rest in alphabetical order"
+  ],
+  "concepts": {
+    "T2DM": {
+      "source": "MeSH D003924",
+      "synonyms": [
+        "Maturity-Onset Diabetes",
+        "Maturity-Onset Diabetes Mellitus",
+        "NIDDM",
+        "Noninsulin-Dependent Diabetes Mellitus",
+        "Type 2 Diabetes",
+        "Type 2 Diabetes Mellitus"
+      ]
+    },
+    "CKD": {
+      "source": "MeSH D051436",
+      "synonyms": [
+        "Chronic Kidney Insufficiency",
+        "Chronic Renal Insufficiency"
+      ]
+    },
+    "HTN": {
+      "source": "MeSH D006973",
+      "synonyms": [
+        "Hypertension"
+      ]
+    },
+    "eGFR": {
+      "source": "MeSH D005919",
+      "synonyms": [
+        "Glomerular Filtration Rate"
+      ]
+    },
+    "metformin": {
+      "source": "RxClass ATC level 4 for 'metformin'",
+      "synonyms": [
+        "Biguanides"
+      ]
+    },
+    "insulin_glargine": {
+      "source": "RxClass ATC level 4 for 'insulin glargine'",
+      "synonyms": []
+    },
+    "amlodipine": {
+      "source": "RxClass ATC level 4 for 'amlodipine'",
+      "synonyms": [
+        "Dihydropyridine derivatives"
+      ]
+    }
+  }
+}

@@ -6,6 +6,8 @@ from clinicalshift.experiment_grid import (
     DEFAULT_EMBED_SLUG,
     DEFAULT_LLM_SLUG,
     EMBED_MODEL_SLUGS,
+    EXPANDED_AUDITOR_SLUG,
+    EXPANDED_RETRIEVAL_SLUG,
     LLM_MODEL_SLUGS,
     MODES,
     REGIME_COLLECTIONS,
@@ -26,6 +28,7 @@ class ResultCell:
     llm: str
     embedding: str
     sampling: str = "random"
+    retrieval: str = "plain"
 
     @property
     def is_default_config(self) -> bool:
@@ -33,6 +36,7 @@ class ResultCell:
             self.llm == DEFAULT_LLM_SLUG
             and self.embedding == DEFAULT_EMBED_SLUG
             and self.sampling == "random"
+            and self.retrieval == "plain"
         )
 
     @property
@@ -44,6 +48,10 @@ class ResultCell:
             parts.append(self.llm)
         if self.sampling == "stratified":
             parts.append(STRATIFIED_SLUG)
+        if self.retrieval == "expanded":
+            parts.append(EXPANDED_RETRIEVAL_SLUG)
+        if self.retrieval == "expanded_auditor":
+            parts.append(EXPANDED_AUDITOR_SLUG)
         return "_".join(parts)
 
 
@@ -73,6 +81,7 @@ def parse_result_stem(stem: str) -> ResultCell:
     embedding = DEFAULT_EMBED_SLUG
     llm = DEFAULT_LLM_SLUG
     sampling = "random"
+    retrieval = "plain"
     known_embeddings = set(EMBED_MODEL_SLUGS.values())
     known_llms = set(LLM_MODEL_SLUGS.values())
     for token in filter(None, suffix.split("_")):
@@ -82,6 +91,10 @@ def parse_result_stem(stem: str) -> ResultCell:
             llm = token
         elif token == STRATIFIED_SLUG:
             sampling = "stratified"
+        elif token == EXPANDED_RETRIEVAL_SLUG:
+            retrieval = "expanded"
+        elif token == EXPANDED_AUDITOR_SLUG:
+            retrieval = "expanded_auditor"
         else:
             raise UnknownResultNameError(
                 f"Unrecognised suffix '{token}' in '{stem}'. "
@@ -89,5 +102,10 @@ def parse_result_stem(stem: str) -> ResultCell:
             )
 
     return ResultCell(
-        mode=mode, regime=regime, llm=llm, embedding=embedding, sampling=sampling
+        mode=mode,
+        regime=regime,
+        llm=llm,
+        embedding=embedding,
+        sampling=sampling,
+        retrieval=retrieval,
     )

@@ -31,10 +31,19 @@ LLM_MODEL_SLUGS: Dict[str, str] = {
     "mistral:7b": "mistral",
     "gemma2:latest": "gemma2",
     "gemma2:9b": "gemma2",
+    "llama3.1:8b": "llama31",
+    "llama3.1:latest": "llama31",
+    "llama3.2:3b": "llama32",
+    "llama3.2:latest": "llama32",
 }
 
 DEFAULT_EMBED_SLUG = "minilm"
 
 # Result-file token for runs drawn with the contradicted/control stratified sampler.
 STRATIFIED_SLUG = "strat"
+# Result-file token for runs whose retrieval used the synonym lexicon.
+EXPANDED_RETRIEVAL_SLUG = "qx"
+
+# Result-file token for runs where only the auditor used expanded retrieval.
+EXPANDED_AUDITOR_SLUG = "qxa"
 DEFAULT_LLM_SLUG = "llama3"
