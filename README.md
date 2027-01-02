@@ -153,13 +153,23 @@ clinicalshift/
 
 ## Reproducibility
 
-The entire experiment — data generation, vectorstore construction, multi-agent inference across 15 conditions, and metric computation — runs on a single Apple M3 Pro with no external API calls:
+The whole pipeline (data generation, vectorstore construction, inference over every mode and regime, and metric computation) runs on a single Apple M3 Pro with no external API calls:
 
 ```bash
 make all
 ```
 
-Results appear in `results/metrics_summary.csv`. Figures in `figures/`.
+`make all` runs the default grid: a random sample of 500 patients per condition with the default model. It does not reproduce the key-result table above. Results appear in `results/metrics_summary.csv`. Figures in `figures/`.
+
+The key-result table uses the combined shift with stratified sampling and auditor-only query expansion, once per model. After `make data vectorstores`, run each of the modes `linear`, `linear_audit_prompt`, `graph` and `linear_audit_gated`:
+
+```bash
+uv run run-pipeline --regime institution_swap_tau_new --mode <mode> \
+  --n-contradicted 100 --n-control 150 --query-expansion --seed 42 --workers 3 \
+  --model mistral:latest
+```
+
+Repeat with `--model llama3.1:8b` and `--model llama3.2:latest` after pulling them with `ollama pull`, then run `uv run compute-metrics`. Model sampling is not seeded, so expect small differences from the published figures.
 
 Runs resume from the result files already in the output folder and skip patients they contain. After a change to the auditor, prompts or metrics, rerun into an empty results folder so earlier rows are not carried over.
 
