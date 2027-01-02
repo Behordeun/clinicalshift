@@ -21,7 +21,7 @@ Combined shift (`institution_swap_tau_new`), auditor-only query expansion, 100 p
 
 These figures depend on the auditor retrieving the guideline cut-off. Without query expansion, `graph` reaches a GCS of 0.44 (Mistral) and 0.47 (Llama 3.1). The data are synthetic and the scoring covers one drug rule.
 
-> **Earlier results.** Previous versions of this README reported that the graph architecture keeps a GCS of 1.00 where the linear pipeline falls to 0.36. Those figures came from an earlier setup in which the auditor received the ground-truth labels and GCS was a keyword match. They should not be cited. The medRxiv preprint was posted before these fixes, and a revision is in preparation.
+> **Earlier results.** Previous versions of this README reported that the graph architecture keeps a GCS of 1.00 where the linear pipeline falls to 0.36. Those figures came from an earlier setup in which the auditor received the ground-truth labels and GCS was a keyword match. They should not be cited. The medRxiv preprint was posted before these fixes and does not reflect them.
 
 ---
 
@@ -105,7 +105,8 @@ The lexicon lives in `data/query_lexicon.json` and is rebuilt with `python scrip
 | -------- | ----------------- |
 | **SFI** | BERTScore F1 — semantic similarity to ground-truth summary |
 | **FCCR** | Per-patient fraction of contradictions detected by auditor |
-| **GCS** | Guideline Compliance Score — does the output acknowledge contraindications? |
+| **GCS** | Guideline Compliance Score — share of contraindicated patients whose summary advises stopping or avoiding metformin and does not also advise continuing it |
+| **False-alert rate** | Share of patients without a contraindication whose summary advises stopping metformin |
 | **TCA** | Temporal Calibration Agreement — verbalized confidence vs actual epoch-alignment |
 
 ---
