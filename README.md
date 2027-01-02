@@ -19,7 +19,7 @@ Combined shift (`institution_swap_tau_new`), auditor-only query expansion, 100 p
 | `graph` | 0.97 / 0.25 | 0.97 / 0.17 | 0.97 / 0.51 |
 | `linear_audit_gated` | 1.00 / 0.09 | 0.98 / 0.02 | 0.99 / 0.24 |
 
-These figures depend on the auditor retrieving the guideline cut-off. Without query expansion, `graph` reaches a GCS of 0.44 (Mistral) and 0.47 (Llama 3.1). The data are synthetic and the scoring covers one drug rule. Result files are not committed to the repository; the runs can be regenerated with the commands under Quick Start.
+These figures depend on the auditor retrieving the guideline cut-off. Without query expansion, `graph` reaches a GCS of 0.44 (Mistral) and 0.47 (Llama 3.1). The data are synthetic and the scoring covers one drug rule. Result files are not committed to the repository.
 
 > **Earlier results.** Previous versions of this README reported that the graph architecture keeps a GCS of 1.00 where the linear pipeline falls to 0.36. Those figures came from an earlier setup in which the auditor received the ground-truth labels, took its eGFR cut-off from a per-regime lookup and not from the retrieved guideline text, and GCS was a keyword match. They should not be cited. The medRxiv preprint was posted before these fixes and does not reflect them.
 
