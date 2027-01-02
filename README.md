@@ -8,7 +8,20 @@ Evaluates whether multi-agent architectures with safety-floor verification loops
 
 ## Key Result
 
-Under institutional vocabulary shift (cosine similarity drop of 0.36), the linear RAG pipeline's Guideline Compliance Score drops to **0.36** while the stateful graph architecture maintains **1.00** through its safety-floor mechanism.
+In the current runs, the correction loop of the graph architecture adds no measurable benefit over a single pass that receives the same auditor finding (`linear_audit_prompt`). What changes the summaries is the auditor's finding reaching the model.
+
+Combined shift (`institution_swap_tau_new`), auditor-only query expansion, 100 patients with a metformin contraindication and 150 without. GCS is the share of contraindicated patients whose summary advises stopping or avoiding metformin. False alerts are the share of other patients who get the same advice.
+
+| Mode | Mistral GCS / false alerts | Llama 3.1 GCS / false alerts | Llama 3.2 GCS / false alerts |
+| ---- | -------------------------- | ---------------------------- | ---------------------------- |
+| `linear` | 0.10 / 0.27 | 0.05 / 0.20 | 0.12 / 0.51 |
+| `linear_audit_prompt` | 0.99 / 0.25 | 0.97 / 0.19 | 0.99 / 0.54 |
+| `graph` | 0.97 / 0.25 | 0.97 / 0.17 | 0.97 / 0.51 |
+| `linear_audit_gated` | 1.00 / 0.09 | 0.98 / 0.02 | 0.99 / 0.24 |
+
+These figures depend on the auditor retrieving the guideline cut-off. Without query expansion, `graph` reaches a GCS of 0.44 (Mistral) and 0.47 (Llama 3.1). The data are synthetic and the scoring covers one drug rule.
+
+> **Earlier results.** Previous versions of this README reported that the graph architecture keeps a GCS of 1.00 where the linear pipeline falls to 0.36. Those figures came from an earlier setup in which the auditor received the ground-truth labels and GCS was a keyword match. They should not be cited. The medRxiv preprint was posted before these fixes, and a revision is in preparation.
 
 ---
 
