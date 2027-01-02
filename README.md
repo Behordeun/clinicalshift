@@ -19,7 +19,7 @@ Combined shift (`institution_swap_tau_new`), auditor-only query expansion, 100 p
 | `graph` | 0.97 / 0.25 | 0.97 / 0.17 | 0.97 / 0.51 |
 | `linear_audit_gated` | 1.00 / 0.09 | 0.98 / 0.02 | 0.99 / 0.24 |
 
-These figures depend on the auditor retrieving the guideline cut-off. Without query expansion, `graph` reaches a GCS of 0.44 (Mistral) and 0.47 (Llama 3.1). The data are synthetic and the scoring covers one drug rule. Result files are not committed to the repository; the runs can be regenerated with the commands under Quick Start.
+These figures depend on the auditor retrieving the guideline cut-off. Without query expansion, `graph` reaches a GCS of 0.44 (Mistral) and 0.47 (Llama 3.1). The data are synthetic and the scoring covers one drug rule. Result files are not committed to the repository.
 
 > **Earlier results.** Previous versions of this README reported that the graph architecture keeps a GCS of 1.00 where the linear pipeline falls to 0.36. Those figures came from an earlier setup in which the auditor received the ground-truth labels, took its eGFR cut-off from a per-regime lookup and not from the retrieved guideline text, and GCS was a keyword match. They should not be cited. The medRxiv preprint was posted before these fixes and does not reflect them.
 
@@ -153,13 +153,23 @@ clinicalshift/
 
 ## Reproducibility
 
-The entire experiment — data generation, vectorstore construction, multi-agent inference across 15 conditions, and metric computation — runs on a single Apple M3 Pro with no external API calls:
+The whole pipeline (data generation, vectorstore construction, inference over every mode and regime, and metric computation) runs on a single Apple M3 Pro with no external API calls:
 
 ```bash
 make all
 ```
 
-Results appear in `results/metrics_summary.csv`. Figures in `figures/`.
+`make all` runs the default grid: a random sample of 500 patients per condition with the default model. It does not reproduce the key-result table above. Results appear in `results/metrics_summary.csv`. Figures in `figures/`.
+
+The key-result table uses the combined shift with stratified sampling and auditor-only query expansion, once per model. After `make data vectorstores`, run each of the modes `linear`, `linear_audit_prompt`, `graph` and `linear_audit_gated`:
+
+```bash
+uv run run-pipeline --regime institution_swap_tau_new --mode <mode> \
+  --n-contradicted 100 --n-control 150 --query-expansion --seed 42 --workers 3 \
+  --model mistral:latest
+```
+
+Repeat with `--model llama3.1:8b` and `--model llama3.2:latest` after pulling them with `ollama pull`, then run `uv run compute-metrics`. Model sampling is not seeded, so expect small differences from the published figures.
 
 Runs resume from the result files already in the output folder and skip patients they contain. After a change to the auditor, prompts or metrics, rerun into an empty results folder so earlier rows are not carried over.
 
