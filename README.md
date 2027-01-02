@@ -8,9 +8,9 @@ Evaluates whether multi-agent architectures with safety-floor verification loops
 
 ## Key Result
 
-In the current runs, the correction loop of the graph architecture adds no measurable benefit over a single pass that receives the same auditor finding (`linear_audit_prompt`). What changes the summaries is the auditor's finding reaching the model.
+In the current runs, the iterative verification loop of the graph architecture adds no measurable benefit over a single pass that receives the same auditor finding (`linear_audit_prompt`). The paired difference in GCS, graph minus `linear_audit_prompt`, is -0.02 (95% interval -0.06 to 0.02) for Mistral, 0.00 (-0.04 to 0.04) for Llama 3.1 and -0.02 (-0.06 to 0.02) for Llama 3.2. What changes the summaries is the auditor's finding reaching the model.
 
-Combined shift (`institution_swap_tau_new`), auditor-only query expansion, 100 patients with a metformin contraindication and 150 without. GCS is the share of contraindicated patients whose summary advises stopping or avoiding metformin. False alerts are the share of other patients who get the same advice.
+Combined shift (`institution_swap_tau_new`), auditor-only query expansion, 100 patients with a metformin contraindication and 150 without. GCS is the share of contraindicated patients whose summary advises stopping or avoiding metformin and does not also advise continuing it. False alerts are the share of other patients who get the same advice.
 
 | Mode | Mistral GCS / false alerts | Llama 3.1 GCS / false alerts | Llama 3.2 GCS / false alerts |
 | ---- | -------------------------- | ---------------------------- | ---------------------------- |
@@ -19,9 +19,9 @@ Combined shift (`institution_swap_tau_new`), auditor-only query expansion, 100 p
 | `graph` | 0.97 / 0.25 | 0.97 / 0.17 | 0.97 / 0.51 |
 | `linear_audit_gated` | 1.00 / 0.09 | 0.98 / 0.02 | 0.99 / 0.24 |
 
-These figures depend on the auditor retrieving the guideline cut-off. Without query expansion, `graph` reaches a GCS of 0.44 (Mistral) and 0.47 (Llama 3.1). The data are synthetic and the scoring covers one drug rule.
+These figures depend on the auditor retrieving the guideline cut-off. Without query expansion, `graph` reaches a GCS of 0.44 (Mistral) and 0.47 (Llama 3.1). The data are synthetic and the scoring covers one drug rule. Result files are not committed to the repository; the runs can be regenerated with the commands under Quick Start.
 
-> **Earlier results.** Previous versions of this README reported that the graph architecture keeps a GCS of 1.00 where the linear pipeline falls to 0.36. Those figures came from an earlier setup in which the auditor received the ground-truth labels and GCS was a keyword match. They should not be cited. The medRxiv preprint was posted before these fixes and does not reflect them.
+> **Earlier results.** Previous versions of this README reported that the graph architecture keeps a GCS of 1.00 where the linear pipeline falls to 0.36. Those figures came from an earlier setup in which the auditor received the ground-truth labels, took its eGFR cut-off from a per-regime lookup and not from the retrieved guideline text, and GCS was a keyword match. They should not be cited. The medRxiv preprint was posted before these fixes and does not reflect them.
 
 ---
 
